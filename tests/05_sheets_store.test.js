@@ -1,10 +1,10 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert');
-const { makeEnv } = require('./harness'), { makeFakeSpreadsheet } = require('./fakes');
+const { makeEnv } = require('./harness'), { makeFakeSpreadsheet, richTextApp } = require('./fakes');
 const code = (fn) => { try { fn(); } catch (e) { return e.code || e.message; } return 'NO_ERROR'; };
 
 function sheetsEnv(opts) {
-  const e = makeEnv(), ss = makeFakeSpreadsheet(opts);
+  const e = makeEnv(), ss = makeFakeSpreadsheet(opts); e.ctx.SpreadsheetApp = Object.assign({}, e.ctx.SpreadsheetApp, richTextApp);
   e.ctx.SheetsStore.ensureSheets(ss);
   const store = e.ctx.SheetsStore._wrap(ss); e.ctx.Platform.useStore(store);
   return { e, ss, store };
@@ -36,13 +36,22 @@ test('SheetsStore: duplicate key refused, no delete, unknown column refused, key
 });
 
 test('the whole in-Google scenario passes on the Sheets store (fake Google with strict conversion rules)', () => {
-  const e = makeEnv(), ss = makeFakeSpreadsheet(); e.ctx.SheetsStore.ensureSheets(ss);
+  const e = makeEnv(), ss = makeFakeSpreadsheet(); e.ctx.SpreadsheetApp = richTextApp; e.ctx.SheetsStore.ensureSheets(ss);
   const res = JSON.parse(JSON.stringify(e.ctx.GoogleTests.scenario(() => e.ctx.SheetsStore._wrap(ss), null)));
   assert.strictEqual(res.failed, 0, JSON.stringify(res.results.filter(r => !r.ok)));
 });
 
 test('without the plain-text format the fake Google would damage data (proves the format matters)', () => {
-  const e = makeEnv(), ss = makeFakeSpreadsheet({ noTextFormat: true }); e.ctx.SheetsStore.ensureSheets(ss);
+  const e = makeEnv(), ss = makeFakeSpreadsheet({ noTextFormat: true }); e.ctx.SpreadsheetApp = richTextApp; e.ctx.SheetsStore.ensureSheets(ss);
   const store = e.ctx.SheetsStore._wrap(ss); store.table('SYSTEM_CONFIG').insert({ key: 'K', value: '=1+1', updatedAt: '0001' });
-  assert.notStrictEqual(store.table('SYSTEM_CONFIG').get('K').value, '=1+1');
+  assert.notStrictEqual(store.table('SYSTEM_CONFIG').get('K').updatedAt, '0001');   // "0001" would silently become the number 1
+});
+
+test('regression (found in real Google): text starting with "=" stays literal text in a plain-text cell, on insert and update', () => {
+  const { store } = sheetsEnv(); const t = store.table('SYSTEM_CONFIG');
+  t.insert({ key: 'F1', value: '=1+1', updatedAt: '0001' });
+  assert.strictEqual(t.get('F1').value, '=1+1');
+  t.update('F1', { value: '=SUM(A1:A2)' });
+  assert.strictEqual(t.get('F1').value, '=SUM(A1:A2)');
+  t.update('F1', { value: 'plain' }); assert.strictEqual(t.get('F1').value, 'plain');
 });

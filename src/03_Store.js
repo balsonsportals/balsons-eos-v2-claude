@@ -63,6 +63,17 @@ var SheetsStore = {
     });
     var blank = ss.getSheetByName('Sheet1'); if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);
   },
+  /** Writes one row as plain text. setValues() turns any text starting with "=" into a formula even in a '@' cell, so such cells
+   *  are written as rich text (always literal text). */
+  _writeRow: function (rg, vals) {
+    rg.setNumberFormat('@');
+    var plain = vals.map(function (v) { return (typeof v === 'string' && v.charAt(0) === '=') ? '' : v; });
+    rg.setValues([plain]);
+    var sh = rg.getSheet(), r = rg.getRow(), c0 = rg.getColumn();
+    vals.forEach(function (v, j) {
+      if (typeof v === 'string' && v.charAt(0) === '=') sh.getRange(r, c0 + j).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).build());
+    });
+  },
   _enc: function (col, v) {
     if (v === undefined || v === null) return '';
     if (JSON_COLUMNS[col] && typeof v === 'object') v = JSON.stringify(v);
@@ -96,14 +107,14 @@ var SheetsStore = {
           var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; });
           if (rows().some(function (x) { return String(x[pk]) === String(r[pk]); })) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409);
           var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, 1, cols.length);
-          rg.setNumberFormat('@'); rg.setValues([line(r)]); return r;
+          SheetsStore._writeRow(rg, line(r)); return r;
         },
         update: function (k, patch) {
           var hit = rows().filter(function (x) { return String(x[pk]) === String(k); })[0];
           if (!hit) fail('NOT_FOUND', name + ' ' + k + ' not found', 404);
           if (patch[pk] !== undefined && String(patch[pk]) !== String(k)) fail('KEY_IMMUTABLE', 'Primary key cannot change', 400);
           Object.keys(patch).forEach(function (c) { if (cols.indexOf(c) < 0) fail('BAD_COLUMN', name + '.' + c, 400); hit[c] = patch[c]; });
-          var ur = sh.getRange(hit._row, 1, 1, cols.length); ur.setNumberFormat('@'); ur.setValues([line(hit)]);
+          var ur = sh.getRange(hit._row, 1, 1, cols.length); SheetsStore._writeRow(ur, line(hit));
           return strip(hit);
         }
       };
