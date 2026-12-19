@@ -6,7 +6,7 @@
 // What it does: creates the private GitHub repository, creates the TEST Apps Script project, stores the pipeline secrets,
 // pushes the `main` and `test` branches. GitHub then tests, deploys to TEST, bootstraps the system and runs the self-test by itself.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 // On Windows npx is a .cmd file and cannot be started directly; run it through cmd.exe.
@@ -23,12 +23,20 @@ if (!existsSync('.git')) { sh('git', ['init', '-b', 'main']); }
 sh('git', ['config', 'core.autocrlf', 'false']);
 sh('git', ['add', '-A']); try { sh('git', ['commit', '-m', 'EOS V2 Phase 1 foundation (TEST)']); } catch { /* nothing new */ }
 if (spawnSync('gh', ['repo', 'view', `${owner}/${REPO}`]).status !== 0) sh('gh', ['repo', 'create', `${owner}/${REPO}`, '--private', '--source', '.', '--remote', 'origin']);
+sh('gh', ['auth', 'setup-git']);
+sh('git', ['remote', 'set-url', 'origin', `https://github.com/${owner}/${REPO}.git`]);   // HTTPS, no SSH key needed
+// clasp (with --rootDir) writes .clasp.json inside src/; the pipeline wants it in the project root.
+const claspFile = ['.clasp.json', 'src/.clasp.json'].find((f) => existsSync(f));
 let scriptId;
-if (existsSync('.clasp.json')) scriptId = JSON.parse(readFileSync('.clasp.json', 'utf8')).scriptId;
+if (claspFile) scriptId = JSON.parse(readFileSync(claspFile, 'utf8')).scriptId;
 else {
   const out = sh('npx', ['--yes', '@google/clasp@2', 'create', '--type', 'standalone', '--title', 'BALSONS EOS V2 TEST API', '--rootDir', 'src']);
-  console.log(out); scriptId = JSON.parse(readFileSync('.clasp.json', 'utf8')).scriptId;
+  console.log(out);
+  const f = ['.clasp.json', 'src/.clasp.json'].find((x) => existsSync(x));
+  scriptId = f ? JSON.parse(readFileSync(f, 'utf8')).scriptId : (out.match(/\/d\/([\w-]{20,})/) || [])[1];
+  if (!scriptId) { console.error('Could not find the new script id in the clasp output.'); process.exit(1); }
 }
+writeFileSync('.clasp.json', JSON.stringify({ scriptId, rootDir: 'src' }));
 sh('npx', ['--yes', '@google/clasp@2', 'push', '--force']);
 const dep = sh('npx', ['--yes', '@google/clasp@2', 'deploy', '--description', 'TEST first deployment']);
 console.log(dep);
