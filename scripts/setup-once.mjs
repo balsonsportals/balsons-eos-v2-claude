@@ -9,7 +9,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], ...opts }).toString().trim();
+// On Windows npx is a .cmd file and cannot be started directly; run it through cmd.exe.
+const win = process.platform === 'win32';
+const run = (cmd, args) => (win && cmd === 'npx') ? ['cmd.exe', ['/d', '/c', 'npx', ...args]] : [cmd, args];
+const sh = (cmd, args, opts = {}) => execFileSync(...run(cmd, args), { stdio: ['ignore', 'pipe', 'inherit'], ...opts }).toString().trim();
 const REPO = process.env.REPO_NAME || 'balsons-eos-v2';
 const claspRc = join(homedir(), '.clasprc.json');
 if (!existsSync(claspRc)) { console.error('Run "npx @google/clasp login" first.'); process.exit(1); }
@@ -17,6 +20,7 @@ if (spawnSync('gh', ['auth', 'status']).status !== 0) { console.error('Run "gh a
 const owner = sh('gh', ['api', 'user', '--jq', '.login']);
 console.log('GitHub user:', owner);
 if (!existsSync('.git')) { sh('git', ['init', '-b', 'main']); }
+sh('git', ['config', 'core.autocrlf', 'false']);
 sh('git', ['add', '-A']); try { sh('git', ['commit', '-m', 'EOS V2 Phase 1 foundation (TEST)']); } catch { /* nothing new */ }
 if (spawnSync('gh', ['repo', 'view', `${owner}/${REPO}`]).status !== 0) sh('gh', ['repo', 'create', `${owner}/${REPO}`, '--private', '--source', '.', '--remote', 'origin']);
 let scriptId;

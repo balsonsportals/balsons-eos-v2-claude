@@ -11,7 +11,8 @@ mkdirSync(homedir(), { recursive: true });
 writeFileSync(join(homedir(), '.clasprc.json'), CLASP_CREDENTIALS, { mode: 0o600 });
 const order = readdirSync('src').filter((f) => f.endsWith('.js')).sort().map((f) => 'src/' + f);   // load order = file name order
 writeFileSync('.clasp.json', JSON.stringify({ scriptId: SCRIPT_ID, rootDir: 'src', filePushOrder: order }));
-const clasp = (...a) => execFileSync('npx', ['--yes', '@google/clasp@2', ...a], { stdio: ['ignore', 'pipe', 'inherit'] }).toString();
+const win = process.platform === 'win32';
+const clasp = (...a) => execFileSync(...(win ? ['cmd.exe', ['/d', '/c', 'npx', '--yes', '@google/clasp@2', ...a]] : ['npx', ['--yes', '@google/clasp@2', ...a]]), { stdio: ['ignore', 'pipe', 'inherit'] }).toString();
 console.log(clasp('push', '--force'));
 const out = DEPLOYMENT_ID ? clasp('deploy', '--deploymentId', DEPLOYMENT_ID, '--description', 'TEST ' + (process.env.GITHUB_SHA || 'local').slice(0, 7))
                           : clasp('deploy', '--description', 'TEST ' + (process.env.GITHUB_SHA || 'local').slice(0, 7));
