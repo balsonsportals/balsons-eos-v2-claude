@@ -6,10 +6,12 @@
 name: EOS V2
 on:
   push: { branches: [test, main] }
-  pull_request:
+  pull_request: {}
   schedule: [{ cron: '30 20 * * *' }]       # 02:00 IST
-  workflow_dispatch:
-concurrency: { group: eos-${{ github.ref }}, cancel-in-progress: false }
+  workflow_dispatch: {}
+concurrency:
+  group: 'eos-${{ github.ref }}'
+  cancel-in-progress: false
 jobs:
   test:
     if: github.event_name != 'schedule'
