@@ -1,0 +1,7 @@
+node_modules/
+.clasp.json
+.clasprc.json
+*.log
+.env
+.env.*
+test-report.json

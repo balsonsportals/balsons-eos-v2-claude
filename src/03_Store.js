@@ -1,0 +1,113 @@
+/**
+ * Store: tables with a primary key. Two implementations with the same API:
+ *  - MemoryStore (tests)
+ *  - SheetsStore (Google Sheets, one workbook per portal; this is the Admin workbook)
+ * API per table: all(), get(pk), find(fn), insert(row), update(pk, patch), pkName.
+ * There is deliberately no delete(): rows are never removed (audit, numbering and history stay intact).
+ */
+var PRIMARY_KEYS = { USERS: 'id', SESSIONS: 'id', AUDIT_LOG: 'seq', NUMBER_SEQUENCES: 'seriesKey', NUMBER_GAPS: 'ts', IDEMPOTENCY: 'key', EVENTS: 'id', RECON_LOG: 'ts', EXCEPTIONS: 'id', SYSTEM_CONFIG: 'key', RECORDS: 'id' };
+var JSON_COLUMNS = { detail: 1, response: 1, payload: 1, data: 1 };
+var NUMBER_COLUMNS = { failCount: 1, pinIter: 1, rowVersion: 1, seq: 1, lastSerial: 1, attempts: 1 };
+var BOOL_COLUMNS = { mustChangePin: 1 };
+
+var MemoryStore = {
+  create: function () {
+    var tables = {};
+    Object.keys(SCHEMAS).forEach(function (n) { tables[n] = []; });
+    function api(name) {
+      var pk = PRIMARY_KEYS[name], cols = SCHEMAS[name];
+      function clean(r) { var o = {}; cols.forEach(function (c) { o[c] = r[c] === undefined ? '' : r[c]; }); return o; }
+      function copy(r) { return JSON.parse(JSON.stringify(r)); }
+      return {
+        name: name, pkName: pk,
+        all: function () { return tables[name].map(copy); },
+        get: function (k) { var r = tables[name].filter(function (x) { return String(x[pk]) === String(k); })[0]; return r ? copy(r) : null; },
+        find: function (fn) { return tables[name].filter(fn).map(copy); },
+        insert: function (row) {
+          var r = clean(row);
+          if (tables[name].some(function (x) { return String(x[pk]) === String(r[pk]); })) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409);
+          tables[name].push(r); return copy(r);
+        },
+        update: function (k, patch) {
+          var idx = -1; tables[name].forEach(function (x, i) { if (String(x[pk]) === String(k)) idx = i; });
+          if (idx < 0) fail('NOT_FOUND', name + ' ' + k + ' not found', 404);
+          if (patch[pk] !== undefined && String(patch[pk]) !== String(k)) fail('KEY_IMMUTABLE', 'Primary key cannot change', 400);
+          Object.keys(patch).forEach(function (c) { if (cols.indexOf(c) < 0) fail('BAD_COLUMN', name + '.' + c, 400); tables[name][idx][c] = patch[c]; });
+          return copy(tables[name][idx]);
+        }
+      };
+    }
+    var cache = {};
+    return { table: function (n) { if (!SCHEMAS[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, _raw: tables, kind: 'memory' };
+  }
+};
+
+var SheetsStore = {
+  /** Open (or prepare) the workbook: every schema sheet gets its header row; headers of existing sheets are verified. */
+  open: function (spreadsheetId) {
+    var ss = SpreadsheetApp.openById(spreadsheetId);
+    var store = SheetsStore._wrap(ss);
+    return store;
+  },
+  ensureSheets: function (ss) {
+    Object.keys(SCHEMAS).forEach(function (n) {
+      var sh = ss.getSheetByName(n) || ss.insertSheet(n);
+      var cols = SCHEMAS[n];
+      var head = sh.getRange(1, 1, 1, cols.length).getValues()[0];
+      if (head.join('|') !== cols.join('|')) {
+        if (head.every(function (v) { return v === ''; })) { sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); sh.setFrozenRows(1); }
+        else fail('SCHEMA_DRIFT', 'Sheet ' + n + ' header differs from the approved schema', 500);
+      }
+      // plain-text format for every data cell: Google must never turn an ID, a hash, a date or "=..." into a number, date or formula
+      sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), cols.length).setNumberFormat('@');
+    });
+    var blank = ss.getSheetByName('Sheet1'); if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);
+  },
+  _enc: function (col, v) {
+    if (v === undefined || v === null) return '';
+    if (JSON_COLUMNS[col] && typeof v === 'object') v = JSON.stringify(v);
+    return v;
+  },
+  _dec: function (col, v) {
+    if (v instanceof Date) v = v.toISOString();
+    if (NUMBER_COLUMNS[col]) return v === '' ? '' : Number(v);
+    if (BOOL_COLUMNS[col]) return v === true || String(v).toLowerCase() === 'true';
+    return v === null || v === undefined ? '' : String(v);
+  },
+  _wrap: function (ss) {
+    var cache = {};
+    function api(name) {
+      var cols = SCHEMAS[name], pk = PRIMARY_KEYS[name], pkIdx = cols.indexOf(pk);
+      var sh = ss.getSheetByName(name); if (!sh) fail('NO_SHEET', name, 500);
+      function rows() {
+        var n = sh.getLastRow(); if (n < 2) return [];
+        return sh.getRange(2, 1, n - 1, cols.length).getValues().map(function (vals, i) {
+          var o = { _row: i + 2 }; cols.forEach(function (c, j) { o[c] = SheetsStore._dec(c, vals[j]); }); return o;
+        });
+      }
+      function strip(o) { var r = {}; cols.forEach(function (c) { r[c] = o[c]; }); return r; }
+      function line(r) { return cols.map(function (c) { return SheetsStore._enc(c, r[c]); }); }
+      return {
+        name: name, pkName: pk,
+        all: function () { return rows().map(strip); },
+        get: function (k) { var r = rows().filter(function (x) { return String(x[pk]) === String(k); })[0]; return r ? strip(r) : null; },
+        find: function (fn) { return rows().filter(fn).map(strip); },
+        insert: function (row) {
+          var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; });
+          if (rows().some(function (x) { return String(x[pk]) === String(r[pk]); })) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409);
+          var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, 1, cols.length);
+          rg.setNumberFormat('@'); rg.setValues([line(r)]); return r;
+        },
+        update: function (k, patch) {
+          var hit = rows().filter(function (x) { return String(x[pk]) === String(k); })[0];
+          if (!hit) fail('NOT_FOUND', name + ' ' + k + ' not found', 404);
+          if (patch[pk] !== undefined && String(patch[pk]) !== String(k)) fail('KEY_IMMUTABLE', 'Primary key cannot change', 400);
+          Object.keys(patch).forEach(function (c) { if (cols.indexOf(c) < 0) fail('BAD_COLUMN', name + '.' + c, 400); hit[c] = patch[c]; });
+          var ur = sh.getRange(hit._row, 1, 1, cols.length); ur.setNumberFormat('@'); ur.setValues([line(hit)]);
+          return strip(hit);
+        }
+      };
+    }
+    return { table: function (n) { if (!SCHEMAS[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, kind: 'sheets', spreadsheet: ss };
+  }
+};

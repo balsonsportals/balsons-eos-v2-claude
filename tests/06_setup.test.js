@@ -1,0 +1,41 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const { makeEnv } = require('./harness'), { makeFakeSpreadsheet } = require('./fakes');
+
+function googleFakes(e) {
+  const triggers = [], deleted = [];
+  e.ctx.SpreadsheetApp = { create: () => makeFakeSpreadsheet(), openById: () => makeFakeSpreadsheet() };
+  e.ctx.Session = { getEffectiveUser: () => ({ getEmail: () => 'balsonsportals@gmail.com' }) };
+  const builder = (fn) => { const b = { fn, timeBased: () => b, everyMinutes: () => b, everyHours: () => b, everyDays: () => b, atHour: () => b, after: () => b, create: () => { triggers.push({ getHandlerFunction: () => fn }); } }; return b; };
+  e.ctx.ScriptApp = { getProjectTriggers: () => triggers, newTrigger: builder, deleteTrigger: (t) => deleted.push(t) };
+  return { triggers };
+}
+
+test('bootstrap: workbook, pepper, first Admin, triggers, self-test; PIN mailed once and never logged', () => {
+  const e = makeEnv(); delete e.props.PIN_PEPPER; const g = googleFakes(e);
+  const r = e.call('system.bootstrap', {}); assert.ok(r.ok); assert.strictEqual(r.data.firstAdminCreated, true); assert.strictEqual(r.data.workbookCreated, true);
+  assert.ok(e.props.PIN_PEPPER && e.props.PIN_PEPPER.length === 64); assert.strictEqual(e.props.ENV, 'TEST');
+  assert.strictEqual(e.mail.length, 1); assert.strictEqual(e.mail[0].to, 'balsonsportals@gmail.com');
+  const uid = /User ID: (\S+)/.exec(e.mail[0].b)[1], pin = /Temporary PIN: (\d{6})/.exec(e.mail[0].b)[1];
+  assert.strictEqual(uid, 'BHLS-USR-0001');
+  const names = g.triggers.map(t => t.getHandlerFunction()).sort(); assert.deepStrictEqual(names, ['backupJob', 'eventWorkerJob', 'reconciliationJob', 'selfTestJob']);
+  assert.ok(!JSON.stringify(e.store._raw).includes(pin)); assert.ok(!JSON.stringify(r).includes(pin));
+  const login = e.call('auth.login', { uid, pin }); assert.ok(login.ok); assert.strictEqual(login.data.user.mustChangePin, true); assert.strictEqual(login.data.user.role, 'ADMIN');
+});
+
+test('bootstrap: throttled to once a minute; later runs change nothing and send no second PIN', () => {
+  const e = makeEnv(); googleFakes(e); e.call('system.bootstrap', {});
+  assert.strictEqual(e.call('system.bootstrap', {}).data.throttled, true);
+  e.advance(61000); const r = e.call('system.bootstrap', {}); assert.strictEqual(r.data.firstAdminCreated, false); assert.strictEqual(r.data.workbookCreated, false);
+  assert.strictEqual(e.mail.length, 1); assert.strictEqual(e.store.table('USERS').all().length, 1);
+});
+
+test('bootstrap refuses to run outside TEST', () => {
+  const e = makeEnv(); googleFakes(e); e.props.ENV = 'PROD'; assert.strictEqual(e.call('system.bootstrap', {}).error.code, 'ENV_NOT_TEST');
+});
+
+test('health is public, read-only and carries no secret; shows the last self-test', () => {
+  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.1.0', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
+  const h = e.call('system.health', {}); assert.strictEqual(h.data.env, 'TEST'); assert.strictEqual(h.data.projectSite, 'JTRWF'); assert.strictEqual(h.data.lastSelfTest.passed, 9);
+  assert.ok(!JSON.stringify(h).match(/pepper|ADMIN_SPREADSHEET_ID|[0-9a-f]{32}/i));
+});

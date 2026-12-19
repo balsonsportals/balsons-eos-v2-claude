@@ -1,0 +1,72 @@
+/**
+ * Setup and scheduled jobs (TEST). Everything is idempotent and automatic: the deploy pipeline calls system.bootstrap
+ * after each deployment; it creates the workbook, the pepper, the first Admin, the triggers and schedules the self-test.
+ * No secret is ever returned: the first Admin PIN goes only to the owner's mailbox and must be changed at first login.
+ */
+var Setup = (function () {
+  var OWNER_NOTE = 'balsonsportals@gmail.com';
+  function ensureWorkbook() {
+    var id = Platform.prop('ADMIN_SPREADSHEET_ID');
+    if (id) { try { SpreadsheetApp.openById(id); return id; } catch (e) { fail('WORKBOOK_MISSING', 'The TEST workbook can no longer be opened', 500); } }
+    var ss = SpreadsheetApp.create('BALSONS EOS V2 TEST - 00 Admin');
+    SheetsStore.ensureSheets(ss); Platform.setProp('ADMIN_SPREADSHEET_ID', ss.getId()); Platform.resetStoreCache(); return ss.getId();
+  }
+  function ensurePepper() { if (!Platform.prop('PIN_PEPPER')) Platform.setProp('PIN_PEPPER', Util.hex(Platform.randomBytes(32))); }
+  function ensureFirstAdmin() {
+    var users = Platform.store().table('USERS');
+    if (users.find(function (u) { return u.role === 'ADMIN'; }).length) return false;
+    var pin = Auth.randomPin();
+    var u = Auth.createUser(null, { name: 'System Admin', role: 'ADMIN', tempPin: pin });
+    Platform.sendMail(Session.getEffectiveUser().getEmail() || OWNER_NOTE, 'BALSONS EOS V2 TEST - first Admin sign-in',
+      'User ID: ' + u.uid + '\nTemporary PIN: ' + pin + '\n\nYou must change this PIN at first sign-in. This message is sent once. This is the TEST system.');
+    return true;
+  }
+  function installTriggers() {
+    var want = { eventWorkerJob: function (b) { return b.everyMinutes(5); }, reconciliationJob: function (b) { return b.everyHours(1); }, backupJob: function (b) { return b.everyDays(1).atHour(2); } };
+    var have = {}; ScriptApp.getProjectTriggers().forEach(function (t) { have[t.getHandlerFunction()] = true; });
+    Object.keys(want).forEach(function (fn) { if (!have[fn]) want[fn](ScriptApp.newTrigger(fn).timeBased()).create(); });
+  }
+  function scheduleSelfTestIfNeeded() {
+    var r = Platform.store().table('SYSTEM_CONFIG').get('LAST_SELFTEST'), last = r ? JSON.parse(r.value) : null;
+    if (last && last.version === CONFIG.VERSION) return false;
+    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'selfTestJob') ScriptApp.deleteTrigger(t); });
+    ScriptApp.newTrigger('selfTestJob').timeBased().after(5000).create(); return true;
+  }
+  function bootstrap() {
+    assertTestEnvironment();
+    // public endpoint: at most one real run a minute, so nobody can use it to burn the daily quota
+    var last = Number(Platform.prop('LAST_BOOTSTRAP') || 0);
+    if (Platform.now() - last < 60000) return { throttled: true, version: CONFIG.VERSION };
+    Platform.setProp('LAST_BOOTSTRAP', String(Platform.now()));
+    return Platform.withLock(function () {
+      Platform.setProp('ENV', 'TEST');
+      var fresh = !Platform.prop('ADMIN_SPREADSHEET_ID');
+      ensureWorkbook(); ensurePepper();
+      var admin = ensureFirstAdmin(); installTriggers(); var st = scheduleSelfTestIfNeeded();
+      return { workbookCreated: fresh, firstAdminCreated: admin, selfTestScheduled: st, version: CONFIG.VERSION };
+    });
+  }
+  return { bootstrap: bootstrap };
+})();
+
+// ---- time-driven jobs (installed by Setup) ----
+function eventWorkerJob() { assertTestEnvironment(); Events.deliver({}, 50); }
+function reconciliationJob() { assertTestEnvironment(); Recon.run(); }
+function selfTestJob() {
+  assertTestEnvironment();
+  var res = GoogleTests.run();
+  Platform.withLock(function () {
+    var t = Platform.store().table('SYSTEM_CONFIG'), v = JSON.stringify({ version: CONFIG.VERSION, passed: res.passed, failed: res.failed, ts: Util.iso(Platform.now()) });
+    if (t.get('LAST_SELFTEST')) t.update('LAST_SELFTEST', { value: v, updatedAt: Util.iso(Platform.now()) }); else t.insert({ key: 'LAST_SELFTEST', value: v, updatedAt: Util.iso(Platform.now()) });
+  });
+}
+function backupJob() {     // nightly copy of the TEST workbook; copies older than the retention period are moved to the Drive bin
+  assertTestEnvironment();
+  var id = Platform.prop('ADMIN_SPREADSHEET_ID'), it = DriveApp.getFoldersByName('BALSONS EOS V2 TEST Backups');
+  var folder = it.hasNext() ? it.next() : DriveApp.createFolder('BALSONS EOS V2 TEST Backups');
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd'), name = '00 Admin backup ' + stamp;
+  var exists = folder.getFilesByName(name); if (!exists.hasNext()) DriveApp.getFileById(id).makeCopy(name, folder);
+  var cutoff = Date.now() - CONFIG.BACKUP_KEEP_DAYS * 86400000, files = folder.getFiles();
+  while (files.hasNext()) { var f = files.next(); if (f.getDateCreated().getTime() < cutoff) f.setTrashed(true); }
+  Audit.append({ actor: 'SYSTEM', action: 'backup.run', entity: 'SYSTEM', detail: { name: name } });
+}

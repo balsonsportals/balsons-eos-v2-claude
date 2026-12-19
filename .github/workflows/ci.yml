@@ -1,0 +1,51 @@
+# BALSONS EOS V2 - automatic pipeline.
+#  - Every push and pull request: secret/policy check + the full offline test suite. A failure stops everything.
+#  - Push to the `test` branch: deploy to the TEST Apps Script project, then wait for the in-Google self-test to pass.
+#  - Every night: re-check the TEST system's health and self-test result.
+#  - `main` runs the tests only. PROD deployment is NOT authorised: there is deliberately no PROD job here.
+name: EOS V2
+on:
+  push: { branches: [test, main] }
+  pull_request:
+  schedule: [{ cron: '30 20 * * *' }]       # 02:00 IST
+  workflow_dispatch:
+concurrency: { group: eos-${{ github.ref }}, cancel-in-progress: false }
+jobs:
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/check-secrets.mjs
+      - run: node --test tests/*.test.js
+  deploy-test:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/test'
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy to TEST
+        env:
+          CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+          TARGET_ENV: TEST
+        run: node scripts/deploy-test.mjs
+      - name: Wake TEST and wait for the in-Google self-test
+        env: { WEBAPP_URL: '${{ secrets.WEBAPP_URL }}' }
+        run: node scripts/verify-test.mjs
+  nightly-health:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env: { WEBAPP_URL: '${{ secrets.WEBAPP_URL }}' }
+        run: node scripts/verify-test.mjs

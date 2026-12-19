@@ -1,0 +1,91 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const { makeEnv, withAdmin } = require('./harness');
+const code = (fn) => { try { fn(); } catch (e) { return e.code || e.message; } return 'NO_ERROR'; };
+
+test('sign in: user ID + 6-digit PIN; first PIN must be changed; PIN never stored in clear', () => {
+  const e = makeEnv(), A = e.ctx.Auth;
+  const u = A.createUser(null, { name: 'Gate Manager', role: 'GATE_MGR', tempPin: '739152' });
+  assert.strictEqual(u.uid, 'BHLS-USR-0001'); assert.strictEqual(u.mustChangePin, true); assert.strictEqual(u.projectSite, 'JTRWF');
+  const s = A.login(u.uid, '739152'); assert.ok(/^[0-9a-f]{64}$/.test(s.token));
+  const dump = JSON.stringify(e.store._raw);
+  assert.ok(!dump.includes('739152'), 'PIN found in a table'); assert.ok(!dump.includes(s.token), 'raw session token stored');
+  assert.ok(!JSON.stringify(s).match(/pinHash|pinSalt/), 'secrets in login response');
+});
+
+test('wrong PIN and unknown user give the same message (no user enumeration)', () => {
+  const e = makeEnv(), A = e.ctx.Auth; const u = A.createUser(null, { name: 'HR', role: 'HR_MGR', tempPin: '739152' });
+  let m1, m2; try { A.login(u.uid, '111222'); } catch (x) { m1 = x.message; } try { A.login('BHLS-USR-9999', '111222'); } catch (x) { m2 = x.message; }
+  assert.strictEqual(m1, m2);
+});
+
+test('5 wrong PINs lock for 15 minutes, then the right PIN works', () => {
+  const e = makeEnv(), A = e.ctx.Auth; const u = A.createUser(null, { name: 'Store', role: 'STORE_MGR', tempPin: '739152' });
+  for (let i = 0; i < 5; i++) assert.strictEqual(code(() => A.login(u.uid, '111222')), 'AUTH_FAILED');
+  assert.strictEqual(code(() => A.login(u.uid, '739152')), 'ACCOUNT_LOCKED');
+  e.advance(14 * 60000); assert.strictEqual(code(() => A.login(u.uid, '739152')), 'ACCOUNT_LOCKED');
+  e.advance(2 * 60000); assert.ok(A.login(u.uid, '739152').token);
+});
+
+test('a successful sign-in resets the wrong-PIN counter', () => {
+  const e = makeEnv(), A = e.ctx.Auth; const u = A.createUser(null, { name: 'Ops', role: 'OPS_MGR', tempPin: '739152' });
+  for (let i = 0; i < 4; i++) code(() => A.login(u.uid, '111222'));
+  A.login(u.uid, '739152'); for (let i = 0; i < 4; i++) code(() => A.login(u.uid, '111222'));
+  assert.ok(A.login(u.uid, '739152').token);
+});
+
+test('one session per user; a new sign-in ends the old session', () => {
+  const e = makeEnv(), A = e.ctx.Auth; const u = A.createUser(null, { name: 'Safety', role: 'SAFETY_MGR', tempPin: '739152' });
+  const s1 = A.login(u.uid, '739152'), s2 = A.login(u.uid, '739152');
+  assert.strictEqual(code(() => A.resolve(s1.token)), 'NO_SESSION'); assert.ok(A.resolve(s2.token).user);
+});
+
+test('30-minute inactivity time-out and 12-hour absolute limit', () => {
+  const e = makeEnv(), A = e.ctx.Auth; const u = A.createUser(null, { name: 'Pur', role: 'PURCHASE_MGR', tempPin: '739152' });
+  let s = A.login(u.uid, '739152'); e.advance(29 * 60000); A.resolve(s.token); e.advance(29 * 60000); A.resolve(s.token);
+  e.advance(31 * 60000); assert.strictEqual(code(() => A.resolve(s.token)), 'SESSION_IDLE');
+  s = A.login(u.uid, '739152'); for (let i = 0; i < 24; i++) { e.advance(29 * 60000); A.resolve(s.token); }   // 11h36m of activity
+  e.advance(29 * 60000);                                                           // 12h05m in all, still active every 29 minutes
+  assert.strictEqual(code(() => A.resolve(s.token)), 'SESSION_EXPIRED');
+});
+
+test('PIN rules and change-PIN flow', () => {
+  const e = makeEnv(), A = e.ctx.Auth;
+  for (const bad of ['12345', '1234567', '111111', '123456', '654321', 'abcdef', '12 456']) assert.ok(['PIN_FORMAT', 'PIN_WEAK'].includes(code(() => A.createUser(null, { name: 'X Y', role: 'HR_MGR', tempPin: bad }))), bad);
+  const u = A.createUser(null, { name: 'HR Mgr', role: 'HR_MGR', tempPin: '739152' }), s = A.login(u.uid, '739152'), ctx = A.resolve(s.token);
+  assert.strictEqual(code(() => A.changePin(ctx, '000000', '482916')), 'AUTH_FAILED');
+  assert.strictEqual(code(() => A.changePin(ctx, '739152', '739152')), 'PIN_SAME');
+  A.changePin(ctx, '739152', '482916');
+  assert.strictEqual(code(() => A.login(u.uid, '739152')), 'AUTH_FAILED'); const s2 = A.login(u.uid, '482916'); assert.strictEqual(s2.user.mustChangePin, false);
+});
+
+test('Payroll Approver cannot get a login until P2 is answered', () => {
+  const e = makeEnv(); assert.strictEqual(code(() => e.ctx.Auth.createUser(null, { name: 'Someone', role: 'PAYROLL_APPROVER', tempPin: '739152' })), 'ROLE_WAITING');
+});
+
+test('Admin controls: cannot disable self or the last Admin; disabling kills the session; reset forces a change', () => {
+  const e = makeEnv(), A = e.ctx.Auth, h = withAdmin(e), ctxA = A.resolve(h.token);
+  assert.strictEqual(code(() => A.setStatus(ctxA, h.uid, 'DISABLED')), 'SELF_CHANGE');
+  const m = A.createUser(ctxA.user, { name: 'Store Mgr', role: 'STORE_MGR', tempPin: '739152' }), ms = A.login(m.uid, '739152');
+  A.setStatus(ctxA, m.uid, 'DISABLED'); assert.strictEqual(code(() => A.resolve(ms.token)), 'NO_SESSION'); assert.strictEqual(code(() => A.login(m.uid, '739152')), 'AUTH_FAILED');
+  A.setStatus(ctxA, m.uid, 'ACTIVE'); A.resetPin(ctxA, m.uid, '584213'); assert.strictEqual(A.login(m.uid, '584213').user.mustChangePin, true);
+  const a2 = A.createUser(ctxA.user, { name: 'Second Admin', role: 'ADMIN', tempPin: '739152' }), s2 = A.login(a2.uid, '739152'), ctx2 = A.resolve(s2.token);
+  A.setStatus(ctx2, h.uid, 'DISABLED');                       // allowed: another active Admin exists
+  assert.strictEqual(code(() => A.resolve(h.token)), 'NO_SESSION');                        // the disabled Admin's session ended
+  assert.strictEqual(code(() => A.setStatus(ctx2, a2.uid, 'DISABLED')), 'SELF_CHANGE');
+  const a3 = A.createUser(ctx2.user, { name: 'Third Admin', role: 'ADMIN', tempPin: '739152' }); A.setStatus(ctx2, a3.uid, 'DISABLED');
+  A.setStatus(ctx2, a3.uid, 'ACTIVE'); A.setStatus(ctx2, h.uid, 'ACTIVE');
+  const s3 = A.login(a3.uid, '739152'), ctx3 = A.resolve(s3.token); A.setStatus(ctx3, h.uid, 'DISABLED'); A.setStatus(ctx3, a2.uid, 'DISABLED');
+  assert.strictEqual(code(() => A.setStatus(A.resolve(A.login(h.uid, '615204').token) , a3.uid, 'DISABLED')), 'AUTH_FAILED');   // disabled Admin cannot sign in
+  assert.strictEqual(code(() => A.setStatus(ctx3, a3.uid, 'DISABLED')), 'SELF_CHANGE');
+});
+
+test('server refuses to hash PINs when the pepper is missing', () => {
+  const e = makeEnv({ noPepper: true }); assert.strictEqual(code(() => e.ctx.Auth.createUser(null, { name: 'No Pepper', role: 'HR_MGR', tempPin: '739152' })), 'SERVER_NOT_READY');
+});
+
+test('PIN hashing timing (information)', () => {
+  const e = makeEnv({ iterations: 60000 }), A = e.ctx.Auth, t0 = Date.now();
+  A.createUser(null, { name: 'Timing', role: 'HR_MGR', tempPin: '739152' }); const ms = Date.now() - t0;
+  console.log('    PBKDF2 60000 iterations in Node: ' + ms + ' ms'); assert.ok(ms < 2000);
+});
