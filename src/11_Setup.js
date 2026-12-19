@@ -56,7 +56,8 @@ function selfTestJob() {
   assertTestEnvironment();
   var res = GoogleTests.run();
   Platform.withLock(function () {
-    var t = Platform.store().table('SYSTEM_CONFIG'), v = JSON.stringify({ version: CONFIG.VERSION, passed: res.passed, failed: res.failed, ts: Util.iso(Platform.now()) });
+    var t = Platform.store().table('SYSTEM_CONFIG'), v = JSON.stringify({ version: CONFIG.VERSION, passed: res.passed, failed: res.failed, ts: Util.iso(Platform.now()),
+      failures: res.results.filter(function (r) { return !r.ok; }).map(function (r) { return { name: r.name, detail: String(r.detail || '').slice(0, 300) }; }) });
     if (t.get('LAST_SELFTEST')) t.update('LAST_SELFTEST', { value: v, updatedAt: Util.iso(Platform.now()) }); else t.insert({ key: 'LAST_SELFTEST', value: v, updatedAt: Util.iso(Platform.now()) });
   });
 }
