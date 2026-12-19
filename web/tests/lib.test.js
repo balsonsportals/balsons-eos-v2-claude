@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { makeApi, ApiError, friendly } from '../src/lib/api.js';
+import { digitsOnly, pinComplete, newPinProblem, normaliseUid } from '../src/lib/pin.js';
+import { makeSessionStore, isExpired, isIdle } from '../src/lib/session.js';
+import { menuFor, portalTitle } from '../src/lib/nav.js';
+
+const res = (body, status = 200) => ({ status, json: async () => body });
+test('api: posts text/plain JSON with the token and returns data', async () => {
+  let seen; const api = makeApi('https://x/exec', async (u, o) => { seen = { u, o }; return res({ ok: true, data: { a: 1 } }); });
+  assert.deepStrictEqual(await api.call('auth.me', { q: 1 }, 'tok'), { a: 1 });
+  assert.strictEqual(seen.o.method, 'POST'); assert.ok(seen.o.headers['Content-Type'].startsWith('text/plain'));
+  assert.deepStrictEqual(JSON.parse(seen.o.body), { action: 'auth.me', data: { q: 1 }, token: 'tok' });
+});
+test('api: server errors, network failures and unreadable answers become ApiError', async () => {
+  const bad = makeApi('https://x', async () => res({ ok: false, error: { code: 'AUTH_FAILED', message: 'no' } }, 401));
+  await assert.rejects(() => bad.call('auth.login', {}), (e) => e instanceof ApiError && e.code === 'AUTH_FAILED');
+  const down = makeApi('https://x', async () => { throw new Error('offline'); });
+  await assert.rejects(() => down.call('x'), (e) => e.code === 'NETWORK');
+  const junk = makeApi('https://x', async () => ({ status: 200, json: async () => { throw new Error('html'); } }));
+  await assert.rejects(() => junk.call('x'), (e) => e.code === 'BAD_RESPONSE');
+  await assert.rejects(() => makeApi('', async () => res({})).call('x'), (e) => e.code === 'NO_API_URL');
+});
+test('friendly messages never reveal whether the user ID or the PIN was wrong', () => {
+  assert.strictEqual(friendly({ code: 'AUTH_FAILED' }), 'User ID or PIN is not correct.');
+  assert.ok(friendly({ code: 'ACCOUNT_LOCKED' }).includes('locked'));
+  assert.strictEqual(friendly({ code: 'WHATEVER', message: 'Server words' }), 'Server words');
+});
+test('pin helpers mirror the server rules', () => {
+  assert.strictEqual(digitsOnly('12a3-4 5678'), '123456'); assert.ok(pinComplete('123456')); assert.ok(!pinComplete('12345'));
+  assert.ok(newPinProblem('482915', '111111', '111111')); assert.ok(newPinProblem('482915', '123456', '123456')); assert.ok(newPinProblem('482915', '654321', '654321'));
+  assert.ok(newPinProblem('482915', '482915', '482915')); assert.ok(newPinProblem('482915', '615204', '615205'));
+  assert.strictEqual(newPinProblem('482915', '615204', '615204'), ''); assert.strictEqual(normaliseUid('  bhls-usr-0001 '), 'BHLS-USR-0001');
+});
+test('session store keeps the token only in the given tab storage and clears it', () => {
+  const m = new Map(); const st = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) };
+  const s = makeSessionStore(st); assert.strictEqual(s.load(), null); s.save({ token: 't', expiresAt: '2030-01-01T00:00:00Z' }); assert.strictEqual(s.load().token, 't'); s.clear(); assert.strictEqual(s.load(), null);
+  assert.ok(isExpired(null, 0)); assert.ok(isExpired({ expiresAt: '2020-01-01T00:00:00Z' }, Date.now())); assert.ok(!isExpired({ expiresAt: '2099-01-01T00:00:00Z' }, Date.now()));
+  assert.ok(isIdle(0, 30, 30 * 60000)); assert.ok(!isIdle(0, 30, 29 * 60000));
+});
+test('menu starts with the dashboard only; no portal screens before approval', () => {
+  assert.deepStrictEqual(menuFor({ role: 'ADMIN' }).map(m => m.id), ['dashboard']); assert.strictEqual(portalTitle({ role: 'ADMIN' }), 'Admin / Master Control');
+});

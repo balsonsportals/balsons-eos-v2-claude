@@ -22,6 +22,21 @@ jobs:
         with: { node-version: 22 }
       - run: node scripts/check-secrets.mjs
       - run: node --test tests/*.test.js
+  web:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: Web tests and build
+        working-directory: web
+        env:
+          VITE_API_URL: https://example.invalid/exec
+        run: |
+          npm ci
+          npm test
+          npm run build
   deploy-test:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/test'
