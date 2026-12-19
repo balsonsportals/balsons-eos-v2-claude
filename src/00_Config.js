@@ -5,7 +5,7 @@
  */
 var CONFIG = {
   SYSTEM: 'BALSONS EOS V2',
-  VERSION: '2.1.2',                 // v2.<phase>.<build>
+  VERSION: '2.1.3',                 // v2.<phase>.<build>
   COMPANY: 'BHLS',                  // P19: brand prefix
   PROJECT_SITE: 'JTRWF',            // P27: separate field, never inside an ID
   PIN_LENGTH: 6,                    // P15: user ID + 6-digit PIN
@@ -15,7 +15,10 @@ var CONFIG = {
   SESSION_HOURS: 12,                // absolute session length
   IDLE_MINUTES: 30,                 // P23: inactivity time-out
   BACKUP_KEEP_DAYS: 30,             // P23: backup retention
-  EVENT_MAX_ATTEMPTS: 5,
+  EVENT_MAX_RETRIES: 24,            // document 06: a failed delivery is retried hourly; still failing after 24 retries = STOPPED
+  EVENT_RETRY_MS: 3600000,
+  PORTALS: ['AD', 'GT', 'HR', 'PY', 'ST', 'PU', 'OP', 'SF'],   // the 8 portal codes (document 06)
+  MIN_REASON: 5,                    // Emergency Control: every action needs a written reason
   SERIAL_MIN_WIDTH: 4               // BHLS-EMP-0001; continues past 9999 as 10000
 };
 
@@ -53,7 +56,11 @@ var SCHEMAS = {
   NUMBER_SEQUENCES: ['seriesKey', 'lastSerial', 'updatedAt', 'rowVersion'],
   NUMBER_GAPS:      ['ts', 'seriesKey', 'issuedId', 'reason', 'actor'],
   IDEMPOTENCY:      ['key', 'actor', 'action', 'status', 'response', 'createdAt'],
-  EVENTS:           ['id', 'type', 'entity', 'entityId', 'payload', 'status', 'attempts', 'nextAttempt', 'ackedAt', 'lastError', 'createdAt'],
+  // Events follow the approved lifecycle: CREATED, DELIVERED, ACKNOWLEDGED, RETURNED, FAILED, STOPPED (document 06).
+  // New columns are only ever appended on the right, so an existing TEST workbook is extended and never rebuilt.
+  EVENTS:           ['id', 'type', 'entity', 'entityId', 'payload', 'status', 'attempts', 'nextAttempt', 'ackedAt', 'lastError', 'createdAt', 'fromPortal', 'toPortal', 'sourceRef', 'idemKey'],
+  HANDOVER_TRACE:   ['id', 'eventId', 'step', 'ts', 'actor', 'fromPortal', 'toPortal', 'sourceRef', 'resultRef', 'result', 'detail'],
+  EMERGENCY_CONTROLS: ['id', 'pauseType', 'target', 'reason', 'setBy', 'setAt', 'liftedBy', 'liftedAt', 'liftReason'],
   RECON_LOG:        ['ts', 'check', 'result', 'detail'],
   EXCEPTIONS:       ['id', 'ts', 'severity', 'source', 'detail', 'status', 'resolvedAt'],
   SYSTEM_CONFIG:    ['key', 'value', 'updatedAt'],

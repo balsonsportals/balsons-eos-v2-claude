@@ -12,14 +12,23 @@ var ACTIONS = {
   'auth.logout':       { perm: 'auth.logout', allowWhileMustChange: true, run: function (ctx) { return Auth.logout(ctx); } },
   'auth.me':           { perm: 'auth.me', allowWhileMustChange: true, run: function (ctx) { return Auth.publicUser(ctx.user); } },
   'auth.changePin':    { perm: 'auth.changePin', allowWhileMustChange: true, run: function (ctx, d) { return Auth.changePin(ctx, d.oldPin, d.newPin); } },
-  'admin.user.create': { perm: 'admin.user.create', idem: true, run: function (ctx, d) { return Auth.createUser(ctx.user, d); } },
+  'admin.user.create': { perm: 'admin.user.create', idem: true, write: true, run: function (ctx, d) { return Auth.createUser(ctx.user, d); } },
   'admin.user.list':   { perm: 'admin.user.list', run: function () { return Auth.listUsers(); } },
-  'admin.user.setStatus': { perm: 'admin.user.setStatus', run: function (ctx, d) { return Auth.setStatus(ctx, d.uid, d.status); } },
-  'admin.user.resetPin':  { perm: 'admin.user.resetPin', run: function (ctx, d) { return Auth.resetPin(ctx, d.uid, d.tempPin); } },
+  'admin.user.setStatus': { perm: 'admin.user.setStatus', write: true, run: function (ctx, d) { return Auth.setStatus(ctx, d.uid, d.status); } },
+  'admin.user.resetPin':  { perm: 'admin.user.resetPin', write: true, run: function (ctx, d) { return Auth.resetPin(ctx, d.uid, d.tempPin); } },
   'admin.audit.verify':   { perm: 'admin.audit.verify', run: function () { return Audit.verify(); } },
   'admin.audit.list':     { perm: 'admin.audit.list', run: function (ctx, d) { var all = Platform.store().table('AUDIT_LOG').all(); var n = Math.min(Number((d || {}).limit) || 100, 500); return all.slice(-n); } },
   'admin.recon.run':      { perm: 'admin.recon.run', run: function () { return Recon.run(); } },
   'admin.events.list':    { perm: 'admin.events.list', run: function (ctx, d) { return Events.list((d || {}).status); } },
+  'control.pause.set':    { perm: 'control.pause.set', run: function (ctx, d) { return Control.setPause(ctx, d); } },
+  'control.pause.lift':   { perm: 'control.pause.lift', run: function (ctx, d) { return Control.liftPause(ctx, d); } },
+  'control.pause.list':   { perm: 'control.pause.list', run: function (ctx, d) { return Control.listPauses(d); } },
+  'control.sessions.revokeAll': { perm: 'control.sessions.revokeAll', run: function (ctx, d) { return Control.revokeAll(ctx, d); } },
+  'control.event.block':  { perm: 'control.event.block', run: function (ctx, d) { return Control.blockEvent(ctx, d); } },
+  'control.event.release': { perm: 'control.event.release', run: function (ctx, d) { return Control.releaseEvent(ctx, d); } },
+  'control.recovery.list': { perm: 'control.recovery.list', run: function () { return Control.recoveryList(); } },
+  'control.banners':      { perm: 'control.banners', allowWhileMustChange: true, run: function () { return Control.banners(); } },
+  'control.trace':        { perm: 'control.trace', run: function (ctx, d) { return Handover.trace(d.query, null); } },
   'system.selftest':      { perm: 'system.selftest', run: function () { assertTestEnvironment(); return GoogleTests.run(); } }
 };
 
@@ -36,6 +45,7 @@ var Api = (function () {
       if (!def.public) {
         var r = Auth.resolve(req.token); ctx.user = r.user; ctx.session = r.session;
         if (ctx.user.mustChangePin && !def.allowWhileMustChange) fail('PIN_CHANGE_REQUIRED', 'Change your PIN first', 403);
+        Control.assertNotPaused(ctx.user, req.action);      // check chain step 3: Emergency Control pauses, read afresh on every call
         if (!Rbac.allowed(ctx.user.role, def.perm)) {
           Audit.append({ actor: ctx.user.uid, role: ctx.user.role, action: req.action, outcome: 'FORBIDDEN', detail: {} });
           fail('FORBIDDEN', 'Your role cannot do this', 403);

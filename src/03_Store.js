@@ -5,7 +5,7 @@
  * API per table: all(), get(pk), find(fn), insert(row), update(pk, patch), pkName.
  * There is deliberately no delete(): rows are never removed (audit, numbering and history stay intact).
  */
-var PRIMARY_KEYS = { USERS: 'id', SESSIONS: 'id', AUDIT_LOG: 'seq', NUMBER_SEQUENCES: 'seriesKey', NUMBER_GAPS: 'ts', IDEMPOTENCY: 'key', EVENTS: 'id', RECON_LOG: 'ts', EXCEPTIONS: 'id', SYSTEM_CONFIG: 'key', RECORDS: 'id' };
+var PRIMARY_KEYS = { USERS: 'id', SESSIONS: 'id', AUDIT_LOG: 'seq', NUMBER_SEQUENCES: 'seriesKey', NUMBER_GAPS: 'ts', IDEMPOTENCY: 'key', EVENTS: 'id', HANDOVER_TRACE: 'id', EMERGENCY_CONTROLS: 'id', RECON_LOG: 'ts', EXCEPTIONS: 'id', SYSTEM_CONFIG: 'key', RECORDS: 'id' };
 var JSON_COLUMNS = { detail: 1, response: 1, payload: 1, data: 1 };
 var NUMBER_COLUMNS = { failCount: 1, pinIter: 1, rowVersion: 1, seq: 1, lastSerial: 1, attempts: 1 };
 var BOOL_COLUMNS = { mustChangePin: 1 };
@@ -53,9 +53,15 @@ var SheetsStore = {
     Object.keys(SCHEMAS).forEach(function (n) {
       var sh = ss.getSheetByName(n) || ss.insertSheet(n);
       var cols = SCHEMAS[n];
+      if (sh.getMaxColumns && sh.getMaxColumns() < cols.length) sh.insertColumnsAfter(sh.getMaxColumns(), cols.length - sh.getMaxColumns());
       var head = sh.getRange(1, 1, 1, cols.length).getValues()[0];
       if (head.join('|') !== cols.join('|')) {
-        if (head.every(function (v) { return v === ''; })) { sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); sh.setFrozenRows(1); }
+        // k = how many leading header cells are filled in
+        var k = 0; while (k < head.length && head[k] !== '') k++;
+        var restBlank = head.slice(k).every(function (v) { return v === ''; });
+        var isPrefix = k > 0 && restBlank && head.slice(0, k).join('|') === cols.slice(0, k).join('|');
+        if (k === 0 && restBlank) { sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); sh.setFrozenRows(1); }
+        else if (isPrefix) { sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); }     // approved columns appended on the right
         else fail('SCHEMA_DRIFT', 'Sheet ' + n + ' header differs from the approved schema', 500);
       }
       // plain-text format for every data cell: Google must never turn an ID, a hash, a date or "=..." into a number, date or formula

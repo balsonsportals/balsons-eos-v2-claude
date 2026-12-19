@@ -8,6 +8,9 @@ var PERMISSIONS = {
   'admin.user.create': ['ADMIN'], 'admin.user.list': ['ADMIN'], 'admin.user.setStatus': ['ADMIN'], 'admin.user.resetPin': ['ADMIN'],
   'admin.audit.verify': ['ADMIN'], 'admin.audit.list': ['ADMIN'],
   'admin.recon.run': ['ADMIN'], 'admin.events.list': ['ADMIN'],
+  'control.pause.set': ['ADMIN'], 'control.pause.lift': ['ADMIN'], 'control.pause.list': ['ADMIN'], 'control.sessions.revokeAll': ['ADMIN'],
+  'control.event.block': ['ADMIN'], 'control.event.release': ['ADMIN'], 'control.recovery.list': ['ADMIN'], 'control.trace': ['ADMIN'],
+  'control.banners': ['*'],            // every signed-in user sees the banner for pauses in force
   'system.selftest': ['ADMIN']
 };
 var Rbac = (function () {

@@ -55,3 +55,14 @@ test('regression (found in real Google): text starting with "=" stays literal te
   assert.strictEqual(t.get('F1').value, '=SUM(A1:A2)');
   t.update('F1', { value: 'plain' }); assert.strictEqual(t.get('F1').value, 'plain');
 });
+
+test('an existing sheet with the older, shorter header is extended on the right; a changed header is still refused', () => {
+  const { e, ss, store } = sheetsEnv();
+  const ev = ss._sheets.find(s => s.name === 'EVENTS');
+  ev.cells[0] = ev.cells[0].slice(0, 11);                                                  // the header as it was before the new columns
+  ev.cells[1] = ['01OLD', 'record.created', 'RECORDS', 'X', '{}', 'PENDING', '0', '2026-12-19T08:00:00.000Z', '', '', '2026-12-19T08:00:00.000Z'];
+  e.ctx.SheetsStore.ensureSheets(ss);                                                       // adds fromPortal, toPortal, sourceRef, idemKey
+  assert.strictEqual(ev.cells[0].length, e.ctx.SCHEMAS.EVENTS.length); assert.strictEqual(ev.cells[0][14], 'idemKey');
+  const old = store.table('EVENTS').get('01OLD'); assert.strictEqual(old.status, 'PENDING'); assert.strictEqual(old.toPortal, '');
+  ev.cells[0][2] = 'changed'; assert.strictEqual(code(() => e.ctx.SheetsStore.ensureSheets(ss)), 'SCHEMA_DRIFT');
+});

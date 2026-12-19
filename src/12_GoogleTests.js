@@ -36,6 +36,21 @@ var GoogleTests = (function () {
         Data.update(ctx, r.id, { data: { n: 2 } }, r.rowVersion);
         throwsCode('VERSION_CONFLICT', function () { Data.update(ctx, r.id, { data: { n: 3 } }, r.rowVersion); });
       });
+      t('hand-over is traced from source to result', function () {
+        var id = Events.publish('selftest.handover', 'GT-MIN', 'BHLS-GT-MIN-9001', { n: 1 }, { fromPortal: 'GT', toPortal: 'ST', sourceRef: 'BHLS-GT-MIN-9001', idemKey: 'selftest-ho-0001' });
+        eq(Events.publish('selftest.handover', 'GT-MIN', 'BHLS-GT-MIN-9001', { n: 1 }, { fromPortal: 'GT', toPortal: 'ST', sourceRef: 'BHLS-GT-MIN-9001', idemKey: 'selftest-ho-0001' }), id, 'same key, same event');
+        Events.deliver({ 'selftest.handover': function () {} }); Events.acknowledge('SELFTEST', id, 'BHLS-ST-GRN-9001');
+        var tr = Handover.trace('BHLS-ST-GRN-9001', null); eq(tr.events.length, 1, 'events found'); eq(tr.events[0].status, 'ACKNOWLEDGED');
+        eq(tr.events[0].steps.map(function (x) { return x.step; }).join(','), 'EVENT_CREATED,DELIVERED,ACKNOWLEDGED');
+      });
+      t('emergency pause refuses on the next call and lifting restores it', function () {
+        var ctx = { user: { id: admin.id, uid: admin.uid, role: 'ADMIN' } };
+        var p = Control.setPause(ctx, { pauseType: 'PORTAL', target: 'AD', reason: 'self-test pause', confirm: true });
+        throwsCode('PAUSED', function () { Control.assertNotPaused({ uid: admin.uid, role: 'ADMIN' }, 'admin.user.create'); });
+        Control.assertNotPaused({ uid: admin.uid, role: 'ADMIN' }, 'admin.user.list');   // reading continues
+        Control.liftPause(ctx, { id: p.id, reason: 'self-test lift', confirm: true });
+        Control.assertNotPaused({ uid: admin.uid, role: 'ADMIN' }, 'admin.user.create');
+      });
       t('reconciliation passes on clean data', function () { var r = Recon.run(); if (!r.ok) throw new Error(JSON.stringify(r.results.filter(function (x) { return !x.ok; }))); });
     } finally { Platform.useStore(null); if (cleanup) cleanup(); }
     var passed = results.filter(function (r) { return r.ok; }).length;

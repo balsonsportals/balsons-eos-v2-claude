@@ -150,5 +150,11 @@ var Auth = (function () {
     });
   }
   function listUsers() { return Platform.store().table('USERS').all().map(publicUser); }
-  return { createUser: createUser, createUserLocked: createUserLocked, login: login, resolve: resolve, logout: logout, changePin: changePin, setStatus: setStatus, resetPin: resetPin, listUsers: listUsers, randomPin: randomPin, checkPinRules: checkPinRules, publicUser: publicUser };
+  /** Emergency Control: end every open session; everyone signs in again. Returns how many were ended. */
+  function revokeAllSessionsLocked(reason) {
+    var t = Platform.store().table('SESSIONS'), now = Util.iso(Platform.now()), open = t.find(function (s) { return !s.revokedAt; });
+    open.forEach(function (s) { t.update(s.id, { revokedAt: now, revokeReason: reason }); });
+    return open.length;
+  }
+  return { revokeAllSessionsLocked: revokeAllSessionsLocked, createUser: createUser, createUserLocked: createUserLocked, login: login, resolve: resolve, logout: logout, changePin: changePin, setStatus: setStatus, resetPin: resetPin, listUsers: listUsers, randomPin: randomPin, checkPinRules: checkPinRules, publicUser: publicUser };
 })();

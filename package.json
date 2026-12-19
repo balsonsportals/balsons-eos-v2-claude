@@ -1,6 +1,6 @@
 {
   "name": "balsons-eos-v2",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "private": true,
   "description": "BALSONS EOS V2 - Phase 1 backend foundation (TEST). Google Apps Script API + offline test suite.",
   "scripts": {
