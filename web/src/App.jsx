@@ -5,7 +5,9 @@ import Login from './Login.jsx';
 import ChangePin from './ChangePin.jsx';
 import Shell from './Shell.jsx';
 
-const API_URL = import.meta.env.VITE_API_URL || '';
+// Public TEST web-app address (not a secret). A build setting can override it; the PROD address is set only after written approval.
+const TEST_API_URL = 'https://script.google.com/macros/s/AKfycbz8aCjcAR6ds6tOvG_VAAJCmrY9VE8RXcpHo0w7IF2vdOWYKfJZMEK14dYJuczIAmsIDg/exec';
+const API_URL = import.meta.env.VITE_API_URL || TEST_API_URL;
 const ENV_LABEL = import.meta.env.VITE_ENV_LABEL || 'TEST';
 
 export default function App() {
