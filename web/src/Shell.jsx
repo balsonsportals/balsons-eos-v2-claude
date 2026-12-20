@@ -24,6 +24,7 @@ function Dashboard({ api, token, user, health }) {
         <div className="card"><div className="k">System</div><div className="v sm">{health ? 'Connected' : 'Checking...'}</div><div className="s">{health ? health.env + ' · version ' + health.version : ''}</div></div>
         <div className="card"><div className="k">Project / site</div><div className="v sm">{user.projectSite || 'JTRWF'}</div><div className="s">Single site</div></div>
         <div className="card"><div className="k">Last self-test</div><div className="v sm">{health && health.lastSelfTest ? (health.lastSelfTest.failed ? 'Failed ' + health.lastSelfTest.failed : 'Passed ' + health.lastSelfTest.passed) : '-'}</div><div className="s">{health && health.lastSelfTest ? 'version ' + health.lastSelfTest.version : ''}</div></div>
+        <div className="card"><div className="k">PIN check time (D2)</div><div className="v sm">{health && health.lastSelfTest && health.lastSelfTest.pinTiming ? (health.lastSelfTest.pinTiming.projectedLoginMs / 1000).toFixed(1) + ' s' : '-'}</div><div className="s">{health && health.lastSelfTest && health.lastSelfTest.pinTiming ? health.lastSelfTest.pinTiming.configured + ' rounds, measured in Google' : 'measured after the next self-test'}</div></div>
       </div>
     </div>
   );

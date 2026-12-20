@@ -35,7 +35,7 @@ test('bootstrap refuses to run outside TEST', () => {
 });
 
 test('health is public, read-only and carries no secret; shows the last self-test', () => {
-  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.1.4', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
+  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.1.5', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
   const h = e.call('system.health', {}); assert.strictEqual(h.data.env, 'TEST'); assert.strictEqual(h.data.projectSite, 'JTRWF'); assert.strictEqual(h.data.lastSelfTest.passed, 9);
   assert.ok(!JSON.stringify(h).match(/pepper|ADMIN_SPREADSHEET_ID|[0-9a-f]{32}/i));
 });
@@ -50,4 +50,10 @@ test('bootstrap after an upgrade adds the new sheets and columns to the existing
   e.advance(61000); const r = e.call('system.bootstrap', {}); assert.ok(r.ok);
   assert.ok(ss._sheets.some(x => x.name === 'EMERGENCY_CONTROLS')); assert.strictEqual(ev.cells[0].length, e.ctx.SCHEMAS.EVENTS.length);
   assert.strictEqual(e.store.table('USERS').all().length, before); assert.ok(Array.isArray(e.store.table('EMERGENCY_CONTROLS').all()));
+});
+
+test('PIN timing check returns usable numbers for the configured rounds', () => {
+  const e = makeEnv(); const t = JSON.parse(JSON.stringify(e.ctx.measurePinTiming()));
+  assert.strictEqual(t.rounds, 5000); assert.ok(t.ms >= 1); assert.strictEqual(t.configured, e.ctx.CONFIG.PIN_ITERATIONS);
+  assert.ok(t.projectedLoginMs >= 1 && t.projectedAt210k >= t.projectedAt100k && t.projectedAt100k >= 1);
 });

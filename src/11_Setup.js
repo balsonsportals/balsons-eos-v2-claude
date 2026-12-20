@@ -56,11 +56,18 @@ var Setup = (function () {
 // ---- time-driven jobs (installed by Setup) ----
 function eventWorkerJob() { assertTestEnvironment(); Events.deliver({}, 50); }
 function reconciliationJob() { assertTestEnvironment(); Recon.run(); }
+// D2 timing check: how long PIN hashing really takes inside Google (pure script, so it is slow). Measured on 5000 rounds and scaled.
+function measurePinTiming() {
+  var n = 5000, t0 = new Date().getTime();
+  Util.pbkdf2Hex('timing', [1, 2, 3, 4], n);
+  var ms = Math.max(1, new Date().getTime() - t0), per = ms / n;
+  return { rounds: n, ms: ms, configured: CONFIG.PIN_ITERATIONS, projectedLoginMs: Math.round(per * CONFIG.PIN_ITERATIONS), projectedAt100k: Math.round(per * 100000), projectedAt210k: Math.round(per * 210000) };
+}
 function selfTestJob() {
   assertTestEnvironment();
-  var res = GoogleTests.run();
+  var res = GoogleTests.run(), timing = null; try { timing = measurePinTiming(); } catch (e) { /* timing is information only */ }
   Platform.withLock(function () {
-    var t = Platform.store().table('SYSTEM_CONFIG'), v = JSON.stringify({ version: CONFIG.VERSION, passed: res.passed, failed: res.failed, ts: Util.iso(Platform.now()),
+    var t = Platform.store().table('SYSTEM_CONFIG'), v = JSON.stringify({ version: CONFIG.VERSION, passed: res.passed, failed: res.failed, ts: Util.iso(Platform.now()), pinTiming: timing,
       failures: res.results.filter(function (r) { return !r.ok; }).map(function (r) { return { name: r.name, detail: String(r.detail || '').slice(0, 300) }; }) });
     if (t.get('LAST_SELFTEST')) t.update('LAST_SELFTEST', { value: v, updatedAt: Util.iso(Platform.now()) }); else t.insert({ key: 'LAST_SELFTEST', value: v, updatedAt: Util.iso(Platform.now()) });
   });
