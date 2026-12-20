@@ -5,11 +5,11 @@
  */
 var CONFIG = {
   SYSTEM: 'BALSONS EOS V2',
-  VERSION: '2.1.6',                 // v2.<phase>.<build>
+  VERSION: '2.1.7',                 // v2.<phase>.<build>
   COMPANY: 'BHLS',                  // P19: brand prefix
   PROJECT_SITE: 'JTRWF',            // P27: separate field, never inside an ID
   PIN_LENGTH: 6,                    // P15: user ID + 6-digit PIN
-  PIN_ITERATIONS: 210000,           // D2: PBKDF2-HMAC-SHA256; 60000 rounds measured 0.2 s in Google, so 210000 (about 0.7 s) approved 20 Dec 2026
+  PIN_ITERATIONS: 100000,           // D2: PBKDF2-HMAC-SHA256; measured in Google at about 13 microseconds per round (210000 took 2.8 s); 100000 (about 1.3 s) approved 20 Dec 2026
   LOCK_AFTER_FAILS: 5,              // 5 wrong PINs
   LOCK_MINUTES: 15,                 // lock for 15 minutes
   SESSION_HOURS: 12,                // absolute session length

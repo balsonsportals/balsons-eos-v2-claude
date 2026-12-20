@@ -56,9 +56,9 @@ var Setup = (function () {
 // ---- time-driven jobs (installed by Setup) ----
 function eventWorkerJob() { assertTestEnvironment(); Events.deliver({}, 50); }
 function reconciliationJob() { assertTestEnvironment(); Recon.run(); }
-// D2 timing check: how long PIN hashing really takes inside Google (pure script, so it is slow). Measured on 5000 rounds and scaled.
+// D2 timing check: how long PIN hashing really takes inside Google (pure script, so it is slow). Measured on 20000 rounds (about 0.25 s) and scaled.
 function measurePinTiming() {
-  var n = 5000, t0 = new Date().getTime();
+  var n = 20000, t0 = new Date().getTime();
   Util.pbkdf2Hex('timing', [1, 2, 3, 4], n);
   var ms = Math.max(1, new Date().getTime() - t0), per = ms / n;
   return { rounds: n, ms: ms, configured: CONFIG.PIN_ITERATIONS, projectedLoginMs: Math.round(per * CONFIG.PIN_ITERATIONS), projectedAt100k: Math.round(per * 100000), projectedAt210k: Math.round(per * 210000) };
