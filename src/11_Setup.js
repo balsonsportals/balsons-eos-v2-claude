@@ -7,7 +7,11 @@ var Setup = (function () {
   var OWNER_NOTE = 'balsonsportals@gmail.com';
   function ensureWorkbook() {
     var id = Platform.prop('ADMIN_SPREADSHEET_ID');
-    if (id) { try { SpreadsheetApp.openById(id); return id; } catch (e) { fail('WORKBOOK_MISSING', 'The TEST workbook can no longer be opened', 500); } }
+    if (id) {
+      var existing; try { existing = SpreadsheetApp.openById(id); } catch (e) { fail('WORKBOOK_MISSING', 'The TEST workbook can no longer be opened', 500); }
+      SheetsStore.ensureSheets(existing);            // after an upgrade: adds new sheets and appends new columns on the right; never rebuilds or clears data
+      Platform.resetStoreCache(); return id;
+    }
     var ss = SpreadsheetApp.create('BALSONS EOS V2 TEST - 00 Admin');
     SheetsStore.ensureSheets(ss); Platform.setProp('ADMIN_SPREADSHEET_ID', ss.getId()); Platform.resetStoreCache(); return ss.getId();
   }
