@@ -11,7 +11,7 @@ test('admin summary counts exceptions, hand-overs, sessions and failed sign-ins;
   e.ctx.Events.deliver({ 'x.y': () => { throw new Error('boom'); } }); e.ctx.Recon.raise('HIGH', 'test', 'Something to look at');
   s = ok(A('admin.summary')); assert.strictEqual(s.failedLoginsToday, 1); assert.strictEqual(s.failedHandovers, 1); assert.strictEqual(s.retryingHandovers, 1); assert.ok(s.criticalExceptions24h >= 1);
   const ex = ok(A('admin.exceptions.list', { status: 'OPEN' })); assert.ok(ex.length >= 1); assert.strictEqual(ok(A('admin.exceptions.list', { status: 'CLOSED' })).length, 0);
-  const r = ok(A('admin.roles.view')); assert.ok(r.roles.some(x => x.role === 'PAYROLL_APPROVER' && x.waiting === 'P2'));
+  const r = ok(A('admin.roles.view')); assert.ok(r.roles.some(x => x.role === 'PAYROLL_APPROVER' && x.waiting === ''));
   assert.ok(r.matrix.find(m => m.action === 'control.pause.set').roles.includes('ADMIN')); assert.ok(!r.matrix.some(m => /^approve\./.test(m.action)));
   assert.strictEqual(ok(A('admin.handovers.recent')).length, 1);
   assert.ok(r.pausableActions.includes('admin.user.create') && !r.pausableActions.includes('control.pause.lift') && !r.pausableActions.includes('admin.user.list')); assert.strictEqual(r.portals.length, 8);

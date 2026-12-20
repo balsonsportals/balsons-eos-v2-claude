@@ -45,10 +45,10 @@ var Portals = (function () {
     movements: function () {
       var mv = {};
       function add(item, k, q) { var o = mv[item] || (mv[item] = { received: 0, issued: 0, returned: 0, adjusted: 0 }); o[k] += q; }
-      [['ST-GRN', 'received', 'qty_accepted', null], ['ST-ISS', 'issued', 'qty', null], ['ST-RET', 'returned', 'qty', 'GOOD'], ['ST-ADJ', 'adjusted', 'qty_change', 'APPROVED']].forEach(function (s) {
+      [['ST-GRN', 'received', 'qty_accepted', null], ['ST-ISS', 'issued', 'qty', null], ['ST-RET', 'returned', 'qty', 'GOOD'], ['ST-ADJ', 'adjusted', 'qty_change', 'APPROVED'], ['ST-CHL', 'issued', 'qty', 'APPROVED']].forEach(function (s) {
         var m = MODULES[s[0]];
         Records.tbl(m).find(function (r) { return s[3] === 'APPROVED' ? (r.RECORD_STATE === 'APPROVED' || r.RECORD_STATE === 'COMPLETED') : Records.live(r); }).forEach(function (r) {
-          Records.linesOf(m, r.RECORD_UID).forEach(function (l) { if (s[3] === 'GOOD' && l.condition !== 'GOOD') return; add(l.item, s[1], Number(l[s[2]]) || 0); });
+          Records.linesOf(m, r.RECORD_UID).forEach(function (l) { if (s[3] === 'GOOD' && l.condition !== 'GOOD') return; if (s[0] === 'ST-CHL' && !/^BHLS-ITM-/.test(l.item || '')) return; add(l.item, s[1], Number(l[s[2]]) || 0); });
         });
       });
       return mv;
@@ -59,6 +59,19 @@ var Portals = (function () {
       if (!rows.length) return null;
       var last = rows[rows.length - 1];
       return { ref: last.DOC_NO, result: last.RESULT, nextDue: last.NEXT_DUE, ok: last.RESULT === 'PASS' && last.NEXT_DUE >= Records.today() };
+    },
+    /** Tool status from issues and returns: AVAILABLE, ISSUED, DAMAGED or MISSING; plus allocation and inspection. */
+    toolStatus: function () {
+      var iss = Records.tbl(MODULES['ST-TIS']).find(function (r) { return Records.live(r); }), ret = Records.tbl(MODULES['ST-TRN']).find(function (r) { return Records.live(r); });
+      var alloc = Records.tbl(MODULES['ST-TAL']).find(function (r) { return Records.live(r); });
+      return Records.tbl(MODULES.TOOL).find(function (r) { return Records.live(r); }).map(function (t) {
+        var open = iss.filter(function (x) { return x.TOOL === t.DOC_NO && x.RECORD_STATE === 'VALID'; })[0];
+        var rets = ret.filter(function (x) { var i = Records.byDocNo('ST-TIS', x.ISSUE_REF); return i && i.TOOL === t.DOC_NO; }).sort(function (a, b) { return a.CREATED_AT < b.CREATED_AT ? -1 : 1; });
+        var last = rets[rets.length - 1], al = alloc.filter(function (x) { return x.TOOL === t.DOC_NO; }).sort(function (a, b) { return a.FROM_DATE < b.FROM_DATE ? -1 : 1; }).pop();
+        var status = open ? 'ISSUED' : (last && last.CONDITION !== 'GOOD' ? last.CONDITION : 'AVAILABLE');
+        return { tool: t.DOC_NO, name: t.NAME, category: t.CATEGORY, qty: t.QTY, location: t.LOCATION, status: status, issuedTo: open ? open.ISSUED_TO : '', issueRef: open ? open.DOC_NO : '', since: open ? open.CREATED_AT : '',
+          allocatedTo: al ? (al.ALLOCATED_TO || al.AREA) : '', inspection: Store.inspection(t.DOC_NO) };
+      });
     },
     stock: function () {
       var mv = Store.movements();
@@ -87,6 +100,22 @@ var Portals = (function () {
           var avail = Store.available(mv, item); if (need[item] > avail) fail('NOT_ENOUGH_STOCK', item + ': only ' + avail + ' available, ' + need[item] + ' asked', 409);
           var ins = Store.inspection(item); if (ins && !ins.ok) fail('INSPECTION_DUE', item + ' cannot be issued: inspection ' + (ins.result === 'FAIL' ? 'failed' : 'overdue since ' + ins.nextDue) + ' (' + ins.ref + ')', 409);
         });
+        return {};
+      }
+      case 'PY-RUN': return Payroll.checkRun(ctx, d);
+      case 'PY-PAY': return Payroll.checkPay(ctx, d, v.lines);
+      case 'ST-TIS': {
+        var ts = Store.toolStatus().filter(function (x) { return x.tool === d.tool; })[0];
+        if (ts && ts.status === 'ISSUED') fail('TOOL_OUT', d.tool + ' is already issued (' + ts.issueRef + ' to ' + ts.issuedTo + ')', 409);
+        if (ts && ts.status === 'MISSING') fail('TOOL_MISSING', d.tool + ' is recorded as missing', 409);
+        var ti = Store.inspection(d.tool); if (ti && !ti.ok) fail('INSPECTION_DUE', d.tool + ' cannot be issued: inspection ' + (ti.result === 'FAIL' ? 'failed' : 'overdue since ' + ti.nextDue) + ' (' + ti.ref + ')', 409);
+        return {};
+      }
+      case 'GT-MOUT': {
+        var ib = pstore('GT').table('INBOX').find(function (x) { return x.CODE === 'H04' && x.SOURCE_REF === String(d.challan_ref).toUpperCase(); })[0];
+        if (!ib) fail('NO_CLEARANCE', d.challan_ref + ' has not been approved and handed over by Store. Material cannot leave.', 409);
+        if (ib.STATUS === 'RETURNED') fail('NO_CLEARANCE', d.challan_ref + ' was returned: ' + ib.REASON, 409);
+        if (Records.tbl(MODULES['GT-MOUT']).find(function (x) { return x.CHALLAN_REF === String(d.challan_ref).toUpperCase() && Records.live(x); }).length) fail('ALREADY_OUT', d.challan_ref + ' has already gone out', 409);
         return {};
       }
       case 'ST-GRN':
@@ -148,6 +177,16 @@ var Portals = (function () {
         Records.tbl(MODULES[k]).update(e.RECORD_UID, { RECORD_STATE: 'COMPLETED', STATE_REASON: 'Exit ' + row.DOC_NO + ' at ' + row.CREATED_AT, UPDATED_AT: Records.nowIso(), UPDATED_BY: ctx.user.uid, ROW_VERSION: String(Number(e.ROW_VERSION) + 1) });
       });
     }
+    if (kind === 'approve' && m.key === 'PY-RUN') Payroll.issuePayslips(ctx, row);
+    if (kind === 'approve' && m.key === 'PY-PAY') Payroll.markPaid(ctx, row);
+    if (m.key === 'ST-TRN') {
+      var ti = Records.byDocNo('ST-TIS', row.ISSUE_REF);
+      if (ti) Records.tbl(MODULES['ST-TIS']).update(ti.RECORD_UID, { RECORD_STATE: 'COMPLETED', STATE_REASON: 'Returned ' + row.DOC_NO + ' (' + row.CONDITION + ')', UPDATED_AT: Records.nowIso(), UPDATED_BY: ctx.user.uid, ROW_VERSION: String(Number(ti.ROW_VERSION) + 1) });
+    }
+    if (m.key === 'GT-MOUT') {
+      var ib = pstore('GT').table('INBOX').find(function (x) { return x.CODE === 'H04' && x.SOURCE_REF === row.CHALLAN_REF; })[0];
+      if (ib && ib.STATUS === 'WAITING') acceptFromRecord(ctx, 'GT', ib.EVENT_ID, row.DOC_NO);
+    }
     if (m.key === 'HR-JN') {          // joining triggers the ID card issue (document 04): a draft is prepared for HR to check and submit
       Records.save(ctx, { module: 'HR-IDC', data: { person: row.PERSON, issue_type: 'NEW', remarks: 'From joining ' + row.DOC_NO } });
     }
@@ -160,6 +199,14 @@ var Portals = (function () {
     });
     if (row.SOURCE_EVENT) acceptFromRecord(ctx, m.portal, row.SOURCE_EVENT, row.DOC_NO);
     flush();
+  }
+  function beforeApprove(ctx, m, cur) {
+    if (m.key === 'PY-RUN') Payroll.recheckRun(cur);
+    if (m.key === 'ST-CHL') {
+      var mv = Store.movements(), need = {};
+      Records.linesOf(m, cur.RECORD_UID).forEach(function (l) { if (/^BHLS-ITM-/.test(l.item || '')) need[l.item] = (need[l.item] || 0) + Number(l.qty); });
+      Object.keys(need).forEach(function (it) { var a = Store.available(mv, it); if (need[it] > a) fail('NOT_ENOUGH_STOCK', it + ': only ' + a + ' available', 409); });
+    }
   }
   function beforeCancel(m, cur) {
     if (m.key === 'ST-GRN' && cur.RECORD_STATE === 'VALID') {
@@ -175,12 +222,15 @@ var Portals = (function () {
         return { personId: row.DOC_NO, name: row.FULL_NAME, kind: m.key, status: row.EMPLOYMENT_STATUS, validTo: m.key === 'LAB' ? row.VALID_TO : '', ref: row.DOC_NO };
       case 'H02': return { personId: row.PERSON, training: row.TRAINING, validTo: row.VALID_TO, ref: row.DOC_NO };
       case 'H03': return { gateRef: row.DOC_NO, party: row.PARTY, challanNo: row.CHALLAN_NO, poRef: row.PO_REF, vehicleNo: row.VEHICLE_NO, lines: linesPlain(m, row) };
+      case 'H04': return { challanRef: row.DOC_NO, party: row.PARTY, vehicleNo: row.VEHICLE_NO, kind: row.KIND, expectedBack: row.EXPECTED_BACK, lines: linesPlain(m, row) };
       case 'H05': return { poRef: row.DOC_NO, vendor: row.VENDOR, deliveryDue: row.DELIVERY_DUE, lines: linesPlain(m, row) };
       case 'H06': return { grnRef: row.DOC_NO, poRef: row.PO_REF, lines: linesPlain(m, row) };
       case 'H07':
         if (m.key === 'GT-IN') return { personId: row.PERSON, direction: 'IN', ts: row.CREATED_AT, visitRef: row.DOC_NO };
         var e = Records.byDocNo('GT-IN', row.ENTRY_REF); return { personId: e ? e.PERSON : '', direction: 'OUT', ts: row.CREATED_AT, visitRef: row.ENTRY_REF };
-      case 'H08': return m.key === 'HR-JN' ? { kind: 'JOINING', personId: row.PERSON, date: row.JOINING_DATE, ref: row.DOC_NO } : { kind: 'SEPARATION', personId: row.PERSON, date: row.LAST_WORKING_DAY, ref: row.DOC_NO };
+      case 'H08': if (m.key === 'HR-LV') return { kind: 'LEAVE', personId: row.PERSON, leaveType: row.LEAVE_TYPE, from: row.FROM_DATE, to: row.TO_DATE, ref: row.DOC_NO };
+        if (m.key === 'HR-JN') { var je = Records.byDocNo('EMP', row.PERSON) || {}; return { kind: 'JOINING', personId: row.PERSON, name: je.FULL_NAME || '', designation: je.DESIGNATION || '', department: je.DEPARTMENT || '', category: je.CATEGORY || '', date: row.JOINING_DATE, ref: row.DOC_NO }; }
+        return m.key === 'HR-JN' ? {} : { kind: 'SEPARATION', personId: row.PERSON, date: row.LAST_WORKING_DAY, ref: row.DOC_NO };
       case 'H09': return { personId: row.PERSON, joiningDate: row.JOINING_DATE, ref: row.DOC_NO };
       case 'H10': return { mrRef: row.DOC_NO, woRef: row.WO_REF, requiredBy: row.REQUIRED_BY, lines: linesPlain(m, row) };
       case 'H11': return { issueRef: row.DOC_NO, mrRef: row.MR_REF, lines: linesPlain(m, row) };
@@ -263,6 +313,10 @@ var Portals = (function () {
   function extra(m, r) {
     var out = { handovers: Platform.store().table('EVENTS').find(function (e) { return e.sourceRef === r.DOC_NO; }).map(function (e) { return { code: String(e.type).replace('handover.', ''), to: e.toPortal, status: e.status, error: e.lastError }; }) };
     if (m.totals) out.totals = totals(m, r);
+    if (m.scored) { var sc = ['price', 'quality', 'delivery', 'documents', 'service'].map(function (k) { return Number(r[U(k)]) || 0; }); out.score = Math.round(sc.reduce(function (a, b) { return a + b; }, 0) / sc.length * 100) / 100; }
+    if (m.key === 'GT-MOUT') { var ib = pstore('GT').table('INBOX').find(function (x) { return x.CODE === 'H04' && x.SOURCE_REF === r.CHALLAN_REF; })[0]; out.challan = ib ? JSON.parse(ib.PAYLOAD || '{}') : null; }
+    if (m.key === 'PU-PO') { var v = Records.byDocNo('VEN', r.VENDOR); out.vendor = v ? { name: v.NAME, address: v.ADDRESS, gstin: v.GSTIN } : null; }
+    if (m.key === 'TOOL') { var tsx = Store.toolStatus().filter(function (x) { return x.tool === r.DOC_NO; })[0]; out.tool = tsx || null; }
     if (m.key === 'GT-IN' || m.key === 'OP-MD') out.clearance = Gate.clearanceProblems(r.PERSON);
     if (m.key === 'HR-IDC') { var e = Records.byDocNo('EMP', r.PERSON); out.card = e ? { id: e.DOC_NO, name: e.FULL_NAME, designation: e.DESIGNATION, department: e.DEPARTMENT, status: e.EMPLOYMENT_STATUS } : null; }
     if (m.key === 'PU-CS') {
@@ -325,10 +379,33 @@ var Portals = (function () {
       flush(); return { eventId: id, items: low.length };
     });
   }
+  /** P3: load the validated tool list exactly as given (IDs unchanged), quantity 0. Existing IDs are skipped, never overwritten. */
+  function importTools(ctx, d) {
+    Modules.assertPortal(ctx.user, 'ST');
+    var rows = Array.isArray(d.rows) ? d.rows : []; if (!rows.length || rows.length > 2000) fail('INVALID', 'Send 1 to 2000 tools', 400);
+    function cat(v) { v = String(v || '').trim().toUpperCase(); var hit = STORE_CATEGORIES.filter(function (c) { var code = c.split(' ')[0]; return v === code || v === c.toUpperCase() || v === c.slice(code.length + 1).toUpperCase(); })[0]; return hit || ''; }
+    return Platform.withLock(function () {
+      var t = Records.tbl(MODULES.TOOL), have = {}, now = Records.nowIso(), add = [], refused = [], skipped = [];
+      t.all().forEach(function (x) { have[x.DOC_NO] = 1; });
+      rows.forEach(function (r, i) {
+        var id = String(r.tool_id || '').trim().toUpperCase(), name = String(r.name || '').trim(), c = cat(r.category);
+        if (!id || !name) { refused.push({ row: i + 1, reason: 'tool ID and name are required' }); return; }
+        if (!c) { refused.push({ row: i + 1, id: id, reason: 'category "' + r.category + '" is not one of the 8 Store categories' }); return; }
+        if (have[id]) { skipped.push(id); return; }
+        have[id] = 1;
+        add.push({ RECORD_UID: Ids.ulid(), DOC_NO: id, FY: '', DOC_DATE: Records.today(), RECORD_STATE: 'VALID', REVISION_NO: '0', LEGACY_ID: id, SOURCE: 'IMPORT', ROW_VERSION: '1', CREATED_AT: now, CREATED_BY: ctx.user.uid, UPDATED_AT: now, UPDATED_BY: ctx.user.uid,
+          SCHEMA_VERSION: String(MODULE_SCHEMA_VERSION), PROJECT_SITE: CONFIG.PROJECT_SITE, TOOL_ID: id, NAME: name, CATEGORY: c, MAKE: String(r.make || ''), CAPACITY: String(r.capacity || ''), SERIAL_NO: String(r.serial_no || ''), LOCATION: String(r.location || ''), QTY: '0', REMARKS: String(r.remarks || '') });
+      });
+      if (refused.length && !d.acceptPartial) return { created: 0, skipped: skipped.length, refused: refused, note: 'Nothing was loaded. Fix the refused rows, or load the rest with acceptPartial.' };
+      t.insertMany(add);
+      Audit.appendLocked({ actor: ctx.user.uid, role: ctx.user.role, action: 'store.importTools', entity: 'TOOL', detail: { created: add.length, skipped: skipped.length, refused: refused.length, ids: add.map(function (x) { return x.DOC_NO; }).join(',').slice(0, 20000) } });
+      return { created: add.length, skipped: skipped.length, refused: refused };
+    });
+  }
   function trace(ctx, d) {
     var p = d.portal; Modules.assertPortal(ctx.user, p);
     return Handover.trace(d.query, ctx.user.role === 'ADMIN' ? null : p);
   }
-  return { check: check, afterChange: afterChange, beforeCancel: beforeCancel, extra: extra, flush: flush, inboxList: inboxList, inboxAccept: inboxAccept, inboxReturn: inboxReturn,
+  return { check: check, afterChange: afterChange, beforeCancel: beforeCancel, beforeApprove: beforeApprove, importTools: importTools, pstore: pstore, extra: extra, flush: flush, inboxList: inboxList, inboxAccept: inboxAccept, inboxReturn: inboxReturn,
     summary: summary, expiring: expiring, attendance: attendance, indentBelowMin: indentBelowMin, trace: trace, Gate: Gate, Store: Store, HANDLERS: HANDLERS };
 })();

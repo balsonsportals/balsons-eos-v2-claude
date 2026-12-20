@@ -3,6 +3,8 @@ import qrcode from 'qrcode-generator';
 import { useLoad, Status, Badge, Page, Table, ReasonConfirm } from './ui.jsx';
 import { friendly } from './lib/api.js';
 import { route, EVENT_STATUS } from './lib/format.js';
+import { PoPrint, ChallanPrint, PayslipPrint } from './prints.jsx';
+import { inr } from './lib/words.js';
 import { portalPages, prefillFromInbox, INBOX_TARGET, STATE_WORD, STATE_KIND, blankLine, today, dmy } from './lib/portal.js';
 
 const idem = () => 'ui-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
@@ -31,7 +33,11 @@ export function PortalWorkspace({ api, token, user, portal, page, setPage, inlin
       {page === 'attendance' ? <Attendance api={api} token={token} /> : null}
       {page === 'expiry' ? <Expiry api={api} token={token} portal={portal} go={go} /> : null}
       {page === 'trace' ? <PortalTrace api={api} token={token} portal={portal} /> : null}
-      {mod ? <ModulePage key={mod.key + ':' + nonce} api={api} token={token} meta={m} mod={mod} prefill={prefill} clearPrefill={() => setPrefill(null)} /> : null}
+      {page === 'dossier' || page.startsWith('dossier:') ? <Dossier key={page} api={api} token={token} initial={page.slice(8)} /> : null}
+      {page === 'approvals' ? <Approvals api={api} token={token} user={user} /> : null}
+      {page === 'tools' ? <Tools api={api} token={token} user={user} /> : null}
+      {page === 'verify' ? <VerifyAttendance api={api} token={token} user={user} /> : null}
+      {mod ? <ModulePage key={mod.key + ':' + nonce} api={api} token={token} user={user} meta={m} mod={mod} prefill={prefill} clearPrefill={() => setPrefill(null)} go={go} /> : null}
     </div>
   );
 }
@@ -62,7 +68,7 @@ function PortalDash({ api, token, meta, go }) {
 }
 
 // ---------- module: list, form, record ----------
-function ModulePage({ api, token, meta, mod, prefill, clearPrefill }) {
+function ModulePage({ api, token, user, meta, mod, prefill, clearPrefill, go }) {
   const [view, setView] = useState(prefill ? { kind: 'new' } : { kind: 'list' });
   if (mod.waiting) return (
     <Page title={mod.label} sub={mod.idPrefix + '-0001 onwards'}>
@@ -71,8 +77,9 @@ function ModulePage({ api, token, meta, mod, prefill, clearPrefill }) {
   );
   if (view.kind === 'new') return <RecordForm api={api} token={token} mod={mod} prefill={prefill} onDone={(r) => { clearPrefill(); setView(r ? { kind: 'rec', uid: r.uid } : { kind: 'list' }); }} />;
   if (view.kind === 'edit') return <RecordForm api={api} token={token} mod={mod} rec={view.rec} onDone={(r) => setView(r ? { kind: 'rec', uid: r.uid } : { kind: 'rec', uid: view.rec.uid })} />;
-  if (view.kind === 'rec') return <RecordView api={api} token={token} mod={mod} uid={view.uid} back={() => setView({ kind: 'list' })} edit={(rec) => setView({ kind: 'edit', rec })} />;
-  return <ModuleList api={api} token={token} mod={mod} open={(uid) => setView({ kind: 'rec', uid })} add={() => setView({ kind: 'new' })} />;
+  if (view.kind === 'rec') return <RecordView api={api} token={token} user={user} mod={mod} uid={view.uid} back={() => setView({ kind: 'list' })} edit={(rec) => setView({ kind: 'edit', rec })} go={go} />;
+  const canAdd = !mod.systemOnly && user.role !== 'PAYROLL_APPROVER';
+  return <ModuleList api={api} token={token} mod={mod} open={(uid) => setView({ kind: 'rec', uid })} add={canAdd ? () => setView({ kind: 'new' }) : null} />;
 }
 
 function ModuleList({ api, token, mod, open, add }) {
@@ -87,7 +94,7 @@ function ModuleList({ api, token, mod, open, add }) {
   }
   return (
     <Page title={mod.label} sub={mod.note || (mod.idPrefix + '-0001 onwards')}
-      actions={<><button className="btn ghost dark" onClick={csv} disabled={!r.data || !r.data.length}>Export CSV</button><button className="btn primary" onClick={add}>+ New</button></>}>
+      actions={<><button className="btn ghost dark" onClick={csv} disabled={!r.data || !r.data.length}>Export CSV</button>{add ? <button className="btn primary" onClick={add}>+ New</button> : null}</>}>
       <form className="panel form inline" onSubmit={(e) => { e.preventDefault(); setQuery({ q, state }); }}>
         <input className="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Search number, name, anything" />
         <select className="text sm" value={state} onChange={e => { setState(e.target.value); setQuery({ q, state: e.target.value }); }}><option value="">All states</option>{Object.keys(STATE_WORD).map(k => <option key={k} value={k}>{STATE_WORD[k]}</option>)}</select>
@@ -185,7 +192,7 @@ function RecordForm({ api, token, mod, rec, prefill, onDone }) {
   );
 }
 
-function RecordView({ api, token, mod, uid, back, edit }) {
+function RecordView({ api, token, user, mod, uid, back, edit, go }) {
   const r = useLoad(api, token, 'rec.get', { module: mod.key, uid });
   const [act, setAct] = useState(''); const [reason, setReason] = useState(''); const [confirm, setConfirm] = useState(false); const [err, setErr] = useState(''); const [printing, setPrinting] = useState(false);
   const x = r.data;
@@ -195,27 +202,37 @@ function RecordView({ api, token, mod, uid, back, edit }) {
     catch (e) { setErr(e.code === 'INVALID' ? e.message : friendly(e)); }
   }
   if (!x) return <div className="page"><Status loading={r.loading} error={r.error} /></div>;
-  const editable = x.state === 'DRAFT' || x.state === 'NEEDS_FIX' || (mod.master && x.state === 'VALID');
-  const cancellable = ['DRAFT', 'VALID', 'NEEDS_FIX', 'BLOCKED', 'PENDING_APPROVAL'].includes(x.state) && !(mod.master && x.state === 'VALID');
-  const completable = ['GT-RGP', 'OP-WO', 'OP-JC', 'SF-CAPA'].includes(mod.key) && x.state === 'VALID';
+  const maker = user.role !== 'PAYROLL_APPROVER' && !mod.systemOnly;
+  const editable = maker && (x.state === 'DRAFT' || x.state === 'NEEDS_FIX' || (mod.master && x.state === 'VALID'));
+  const canDecide = x.state === 'PENDING_APPROVAL' && (mod.approvers || []).includes(user.role);
+  const cancellable = maker && ['DRAFT', 'VALID', 'NEEDS_FIX', 'BLOCKED', 'PENDING_APPROVAL'].includes(x.state) && !(mod.master && x.state === 'VALID');
+  const completable = maker && (['GT-RGP', 'OP-WO', 'OP-JC', 'SF-CAPA'].includes(mod.key) && x.state === 'VALID' || (mod.key === 'ST-CHL' && x.state === 'APPROVED'));
   if (printing) return <PrintView mod={mod} rec={x} close={() => setPrinting(false)} />;
   return (
     <Page title={x.docNo} sub={mod.label + ' · ' + dmy(x.docDate) + ' · FY ' + x.fy + (x.revision ? ' · revision ' + x.revision : '')}
       actions={<>
         <button className="btn ghost dark" onClick={back}>Back to list</button>
         {editable ? <button className="btn ghost dark" onClick={() => edit(x)}>{mod.master && x.state === 'VALID' ? 'Change' : 'Edit'}</button> : null}
-        {(x.state === 'DRAFT' || x.state === 'NEEDS_FIX') ? <button className="btn primary" onClick={() => run('rec.submit')}>Submit</button> : null}
-        {mod.print && x.state !== 'DRAFT' && x.state !== 'CANCELLED' ? <button className="btn ghost dark" onClick={() => setPrinting(true)}>Print</button> : null}
+        {maker && (x.state === 'DRAFT' || x.state === 'NEEDS_FIX') ? <button className="btn primary" onClick={() => run('rec.submit')}>Submit</button> : null}
+        {canDecide ? <><button className="btn primary" onClick={() => run('rec.approve')}>Approve</button><button className="btn ghost dark" onClick={() => setAct('rec.sendBack')}>Send back</button></> : null}
+        <button className="btn ghost dark" onClick={() => go('dossier:' + x.docNo)}>360 dossier</button>
+        {mod.print && x.state !== 'DRAFT' && x.state !== 'CANCELLED' && !(mod.print === 'po' && x.state !== 'APPROVED') && !(mod.print === 'challan' && x.state === 'PENDING_APPROVAL') ? <button className="btn ghost dark" onClick={() => setPrinting(true)}>Print</button> : null}
       </>}>
       <div className="state-line"><StateBadge s={x.state} />{x.reason ? <span className="muted">{x.reason}</span> : null}</div>
       {err ? <div className="msg error" role="alert">{err}</div> : null}
       <div className="panel"><dl className="dl">{mod.fields.map(f => <React.Fragment key={f.key}><dt>{f.label}</dt><dd>{fmt(f, x.data[f.key]) || <span className="muted">—</span>}</dd></React.Fragment>)}</dl></div>
-      {x.lines && x.lines.length ? <><h3>Lines</h3><Table rows={x.lines.map((l, i) => ({ id: i, n: i + 1, ...l }))} cols={[{ k: 'n', h: '#' }].concat(mod.lines.map(f => ({ k: f.key, h: f.label })))} /></> : null}
+      {x.lines && x.lines.length ? <><h3>Lines</h3><Table rows={x.lines.map((l, i) => ({ id: i, n: i + 1, ...l }))} cols={[{ k: 'n', h: '#' }].concat(mod.lines.filter(f => f.key !== 'detail').map(f => ({ k: f.key, h: f.label, r: f.type === 'money' ? (l) => inr(l[f.key]) : undefined })))} /></> : null}
+      {x.extra && x.extra.score !== undefined ? <div className="panel"><strong>Average score {x.extra.score} / 5</strong></div> : null}
+      {x.extra && x.extra.challan ? <div className="panel"><h3>Challan {x.extra.challan.challanRef}</h3><Payload p={x.extra.challan} /></div> : null}
+      {x.extra && x.extra.tool ? <div className="panel"><strong>Status: {x.extra.tool.status}</strong>{x.extra.tool.issuedTo ? ' · with ' + x.extra.tool.issuedTo + ' (' + x.extra.tool.issueRef + ')' : ''}</div> : null}
       {x.extra && x.extra.totals ? <div className="panel totals"><span>Sub-total ₹{x.extra.totals.subTotal.toFixed(2)}</span><span>GST ₹{x.extra.totals.gst.toFixed(2)}</span><span>Freight ₹{x.extra.totals.freight.toFixed(2)}</span><strong>Total ₹{x.extra.totals.total.toFixed(2)}</strong></div> : null}
       {x.extra && x.extra.compare ? <><h3>Side-by-side</h3><Table rows={x.extra.compare.map(c => ({ id: c.ref, ...c }))} cols={[{ k: 'ref', h: 'Quotation' }, { k: 'vendor', h: 'Vendor' }, { k: 't', h: 'Total (₹)', r: (c) => c.totals.total.toFixed(2) }]} /></> : null}
       {x.extra && x.extra.clearance && x.extra.clearance.length ? <div className="msg error">Clearance now: {x.extra.clearance.join('; ')}</div> : null}
       {x.extra && x.extra.handovers && x.extra.handovers.length ? <><h3>Hand-overs sent</h3><Table rows={x.extra.handovers.map((h, i) => ({ id: i, ...h }))} cols={[{ k: 'code', h: 'Hand-over' }, { k: 'to', h: 'To', r: (h) => PNAME[h.to] }, { k: 'status', h: 'Status', r: (h) => EVENT_STATUS[h.status] || h.status }, { k: 'error', h: 'Note' }]} /></> : null}
-      {completable || cancellable ? <div className="panel">
+      {canDecide && act === 'rec.sendBack' ? <div className="panel"><h3>Send back for correction</h3>
+        <div className="field"><label>What must be fixed (the maker sees it)</label><input className="text" value={reason} onChange={e => setReason(e.target.value)} /></div>
+        <div className="form-actions"><button className="btn danger" disabled={reason.trim().length < 5} onClick={() => run('rec.sendBack')}>Send back</button><button className="btn ghost dark" onClick={() => setAct('')}>Back</button></div></div> : null}
+      {(completable || cancellable) && act !== 'rec.sendBack' ? <div className="panel">
         {act ? <>
           <h3>{act === 'rec.cancel' ? 'Cancel this record' : 'Close this record'}</h3>
           <p className="muted sm">{act === 'rec.cancel' ? 'Nothing is deleted. The record stays with the state Cancelled and your reason.' : 'Write what was done.'}</p>
@@ -242,13 +259,16 @@ function PrintView({ mod, rec, close }) {
   return (
     <div className="print-wrap">
       <div className="no-print form-actions"><button className="btn primary" onClick={() => window.print()}>Print</button><button className="btn ghost dark" onClick={close}>Back</button></div>
+      {mod.print === 'po' ? <PoPrint rec={rec} /> : null}
+      {mod.print === 'challan' ? <ChallanPrint rec={rec} /> : null}
+      {mod.print === 'payslip' ? <PayslipPrint rec={rec} /> : null}
       {mod.print === 'idcard' && c ? <div className="idcards">
         <div className="idcard front"><div className="id-top"><img src="/logo.png" alt="BALSONS" /></div><div className="id-photo">Photo</div>
           <div className="id-name">{c.name}</div><div className="id-no">{c.id}</div><div className="id-des">{c.designation}</div><Qr text={c.id} size={70} /></div>
         <div className="idcard back"><div className="id-back-title">BALSONS Heavy Lift &amp; Shift</div><p>This card is the property of BALSONS. If found, please return it to the site office.</p><p className="sm">Jupiter JTRWF</p><div className="id-no">{c.id}</div></div>
         <p className="no-print muted sm">CR80 size, front and back, as approved (no blood group, emergency contact or other personal data). The photo is added when photo upload is built.</p>
       </div> : null}
-      {mod.print !== 'idcard' ? <div className="slip">
+      {['pass', 'slip'].includes(mod.print) ? <div className="slip">
         <div className="slip-head"><img src="/logo.png" alt="BALSONS" /><div><strong>{mod.label}</strong><div>{rec.docNo} · {dmy(rec.docDate)}</div></div><Qr text={rec.docNo} size={80} /></div>
         <dl className="dl">{mod.fields.map(f => <React.Fragment key={f.key}><dt>{f.label}</dt><dd>{fmt(f, rec.data[f.key])}</dd></React.Fragment>)}</dl>
         {rec.lines && rec.lines.length ? <table className="table"><thead><tr><th>#</th>{mod.lines.map(f => <th key={f.key}>{f.label}</th>)}</tr></thead><tbody>{rec.lines.map((l, i) => <tr key={i}><td>{i + 1}</td>{mod.lines.map(f => <td key={f.key}>{l[f.key]}</td>)}</tr>)}</tbody></table> : null}
@@ -386,6 +406,134 @@ function PortalTrace({ api, token, portal }) {
       {err ? <div className="msg error">{err}</div> : null}
       {res ? (res.events.length ? res.events.map(e => <div key={e.eventId} className="panel"><div className="panel-head"><h3>{route(e)} · {e.sourceRef}</h3><Badge>{EVENT_STATUS[e.status] || e.status}</Badge></div>
         <ol className="steps">{e.steps.map((s, i) => <li key={i}><strong>{s.step}</strong> <span className="muted sm">{dmy(s.ts)} · {s.actor} · {s.result}{s.resultRef ? ' · ' + s.resultRef : ''}</span></li>)}</ol></div>) : <p className="muted">Nothing found for {res.query}.</p>) : null}
+    </Page>
+  );
+}
+
+// ---------- approvals (P7: the MD; P2: the Payroll Approver) ----------
+export function Approvals({ api, token, user }) {
+  const r = useLoad(api, token, 'approvals.waiting');
+  const [err, setErr] = useState(''); const [back, setBack] = useState(''); const [reason, setReason] = useState('');
+  async function decide(x, ok) {
+    setErr('');
+    try { await api.call(ok ? 'rec.approve' : 'rec.sendBack', { module: x.module, uid: x.uid, rowVersion: x.rowVersion, reason: reason.trim() }, token); setBack(''); setReason(''); r.reload(); }
+    catch (e) { setErr(e.message && ['MAKER_CHECKER', 'RUN_CHANGED', 'NOT_ENOUGH_STOCK'].includes(e.code) ? e.message : friendly(e)); }
+  }
+  return (
+    <Page title="Approvals" sub={user.role === 'ADMIN' ? 'As MD you approve purchase orders, PO amendments, stock adjustments, outward challans, cash advances and payroll adjustments (P7). You never approve your own record.' : 'As Payroll Approver you approve payroll runs and release payment batches (P2).'}>
+      {err ? <div className="msg error">{err}</div> : null}
+      <Status loading={r.loading && !r.data} error={r.error} />
+      {r.data && !r.data.length ? <p className="muted">Nothing is waiting for you.</p> : null}
+      {(r.data || []).map(x => <div key={x.uid} className="panel">
+        <div className="panel-head"><h3>{x.label} · {x.docNo}</h3><span className="muted sm">{PNAME[x.portal]} · by {x.updatedBy} · {dmy(x.updatedAt)}</span></div>
+        <dl className="dl small">{Object.keys(x.data).filter(k => x.data[k] !== '' && k !== 'detail').slice(0, 8).map(k => <React.Fragment key={k}><dt>{k}</dt><dd>{String(x.data[k])}</dd></React.Fragment>)}</dl>
+        {x.mine ? <p className="muted sm">You made or submitted this one, so someone else must approve it.</p> : back === x.uid ? <div className="inline-form"><div className="field"><label>What must be fixed</label><input className="text" value={reason} onChange={e => setReason(e.target.value)} /></div>
+          <div className="form-actions"><button className="btn danger" disabled={reason.trim().length < 5} onClick={() => decide(x, false)}>Send back</button><button className="btn ghost dark" onClick={() => setBack('')}>Back</button></div></div>
+          : <div className="form-actions"><button className="btn primary" onClick={() => decide(x, true)}>Approve</button><button className="btn ghost dark" onClick={() => { setBack(x.uid); setReason(''); }}>Send back</button></div>}
+      </div>)}
+    </Page>
+  );
+}
+
+// ---------- 360 dossier ----------
+export function Dossier({ api, token, initial }) {
+  const [q, setQ] = useState(initial || ''); const [res, setRes] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  async function find(id) { setErr(''); setRes(null); setBusy(true); try { setRes(await api.call('dossier.get', { id: id.trim() }, token)); } catch (x) { setErr(friendly(x)); } setBusy(false); }
+  useEffect(() => { if (initial) find(initial); /* eslint-disable-next-line */ }, []);
+  const by = {}; (res ? res.related : []).forEach(x => { (by[x.portal] = by[x.portal] || []).push(x); });
+  return (
+    <Page title="360 dossier" sub="Everything about one tool, person, item, work order or task, across portals. Admin sees every portal; a manager sees their own.">
+      <form className="panel form inline" onSubmit={e => { e.preventDefault(); find(q); }}><input className="text" value={q} onChange={e => setQ(e.target.value.toUpperCase())} placeholder="BHLS-EMP-0001, a tool ID, BHLS-OP-WO-0001, BHLS-OP-JC-0001 …" /><button className="btn primary" disabled={busy || q.trim().length < 3}>{busy ? 'Searching...' : 'Open'}</button></form>
+      {err ? <div className="msg error">{err}</div> : null}
+      {res ? <>
+        <div className="panel"><h3>{res.id}{res.subject ? ' · ' + res.subject.label : ''}</h3>
+          {res.subject ? <dl className="dl small">{Object.keys(res.subject.record.data).filter(k => res.subject.record.data[k] !== '' && k !== 'detail').map(k => <React.Fragment key={k}><dt>{k}</dt><dd>{String(res.subject.record.data[k])}</dd></React.Fragment>)}<dt>state</dt><dd><StateBadge s={res.subject.record.state} /></dd></dl> : <p className="muted sm">The record itself is not in your portal{res.portals.length > 1 ? 's' : ''}; below is what your portal holds about it.</p>}
+        </div>
+        <div className="cards">
+          {res.gate ? <div className={'card' + (res.gate.problems.length ? ' warn' : '')}><div className="k">Gate</div><div className="v sm">{res.gate.inside ? 'IN' : 'OUT'} · {res.gate.problems.length ? 'PENDING CLEARANCE' : 'CLEARED'}</div><div className="s">{res.gate.problems.join('; ')}</div></div> : null}
+          {res.tool ? <div className={'card' + (res.tool.status !== 'AVAILABLE' ? ' warn' : '')}><div className="k">Tool</div><div className="v sm">{res.tool.status}</div><div className="s">{res.tool.issuedTo ? 'with ' + res.tool.issuedTo : res.tool.location || ''}{res.tool.inspection ? ' · inspection ' + (res.tool.inspection.ok ? 'due ' + dmy(res.tool.inspection.nextDue) : 'NOT VALID') : ''}</div></div> : null}
+          {res.stock ? <div className={'card' + (res.stock.belowMin ? ' warn' : '')}><div className="k">Stock</div><div className="v sm">{res.stock.available} {res.stock.unit}</div><div className="s">received {res.stock.received} · issued {res.stock.issued}</div></div> : null}
+          {res.attendanceDays !== undefined ? <div className="card"><div className="k">Gate IN / OUT events</div><div className="v sm">{res.attendanceDays}</div><div className="s">received by Payroll</div></div> : null}
+          <div className="card"><div className="k">Linked records</div><div className="v sm">{res.related.length}</div><div className="s">{Object.keys(by).map(p => PNAME[p] + ' ' + by[p].length).join(' · ')}</div></div>
+        </div>
+        {Object.keys(by).map(p => <React.Fragment key={p}><h3>{PNAME[p]}</h3><Table rows={by[p].map(x => ({ id: x.docNo, ...x }))} cols={[{ k: 'docNo', h: 'Number' }, { k: 'label', h: 'Type' }, { k: 'date', h: 'Date', r: (x) => dmy(x.date) }, { k: 'title', h: 'About' }, { k: 'via', h: 'Linked by' }, { k: 'state', h: 'State', r: (x) => <StateBadge s={x.state} /> }]} /></React.Fragment>)}
+        {res.handovers.length ? <><h3>Hand-overs</h3>{res.handovers.map(e => <div key={e.eventId} className="panel"><strong>{route(e)} · {e.sourceRef}</strong> <Badge>{EVENT_STATUS[e.status] || e.status}</Badge><ol className="steps">{e.steps.map((s, i) => <li key={i}>{s.step} <span className="muted sm">{dmy(s.ts)} · {s.actor}</span></li>)}</ol></div>)}</> : null}
+        {res.audit.length ? <><h3>History</h3><Table rows={res.audit.map((a, i) => ({ id: i, ...a }))} cols={[{ k: 'ts', h: 'When', r: (a) => dmy(a.ts) }, { k: 'actor', h: 'Who' }, { k: 'action', h: 'What' }, { k: 'outcome', h: 'Result' }]} /></> : null}
+      </> : null}
+    </Page>
+  );
+}
+
+// ---------- Store: tool status and loading the tool list ----------
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c; }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim()));
+}
+function Tools({ api, token, user }) {
+  const r = useLoad(api, token, 'store.tools');
+  const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [rows, setRows] = useState(null); const [refused, setRefused] = useState([]);
+  async function file(e) {
+    setErr(''); setMsg(''); setRefused([]); const f = e.target.files[0]; if (!f) return;
+    const table = parseCsv(await f.text()); const head = table[0].map(h => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+    const need = ['tool_id', 'name', 'category']; const miss = need.filter(n => !head.includes(n));
+    if (miss.length) { setErr('The file needs the columns tool_id, name, category (also allowed: make, capacity, serial_no, location, remarks). Missing: ' + miss.join(', ')); return; }
+    setRows(table.slice(1).map(l => { const o = {}; head.forEach((h, i) => { o[h] = (l[i] || '').trim(); }); return o; }));
+  }
+  async function load() {
+    setErr(''); try { const d = await api.call('store.importTools', { rows }, token); if (d.refused.length) { setRefused(d.refused); setErr('Nothing was loaded: ' + d.refused.length + ' row(s) need fixing.'); } else { setMsg(d.created + ' tool(s) loaded with quantity 0; ' + d.skipped + ' already there.'); setRows(null); r.reload(); } }
+    catch (e) { setErr(friendly(e)); }
+  }
+  const list = r.data || [], counts = {}; list.forEach(t => { counts[t.status] = (counts[t.status] || 0) + 1; });
+  return (
+    <Page title="Tool status" sub={'All tools with their existing IDs. ' + list.length + ' tools · ' + Object.keys(counts).map(k => k + ' ' + counts[k]).join(' · ')}>
+      {user.role !== 'PAYROLL_APPROVER' ? <div className="panel"><h3>Load the validated tool list (P3)</h3>
+        <p className="muted sm">A CSV with the columns tool_id, name, category (category = LF, PT, MT, HF, CC, ELE, SF or HT, or the full name). IDs are kept exactly; quantity starts at 0; tools already there are skipped, never changed. If any row is wrong, nothing is loaded.</p>
+        <input type="file" accept=".csv,text/csv" onChange={file} />
+        {rows ? <div className="form-actions"><span>{rows.length} rows ready.</span><button className="btn primary" onClick={load}>Load {rows.length} tools</button></div> : null}
+        {msg ? <div className="msg info">{msg}</div> : null}{err ? <div className="msg error">{err}</div> : null}
+        {refused.length ? <Table rows={refused.map((x, i) => ({ id: i, ...x }))} cols={[{ k: 'row', h: 'Row' }, { k: 'id', h: 'Tool ID' }, { k: 'reason', h: 'Problem' }]} /> : null}
+      </div> : null}
+      <Status loading={r.loading && !r.data} error={r.error} />
+      <Table rows={list.map(t => ({ id: t.tool, ...t }))} empty="No tools loaded yet." cols={[{ k: 'tool', h: 'Tool ID' }, { k: 'name', h: 'Name' }, { k: 'category', h: 'Category' }, { k: 'qty', h: 'Qty' },
+        { k: 'status', h: 'Status', r: (t) => <Badge kind={t.status === 'AVAILABLE' ? 'good' : t.status === 'ISSUED' ? 'info' : 'bad'}>{t.status}</Badge> }, { k: 'issuedTo', h: 'With', r: (t) => t.issuedTo ? t.issuedTo + ' (' + t.issueRef + ')' : t.allocatedTo },
+        { k: 'insp', h: 'Inspection', r: (t) => t.inspection ? (t.inspection.ok ? 'Due ' + dmy(t.inspection.nextDue) : <Badge kind="bad">NOT VALID</Badge>) : '—' }]} />
+    </Page>
+  );
+}
+
+// ---------- Payroll: verify attendance (document 09) ----------
+const ATT = ['PRESENT', 'ABSENT', 'WEEKLY_OFF', 'HOLIDAY', 'APPROVED_LEAVE', 'LEAVE_WITHOUT_PAY'];
+function VerifyAttendance({ api, token, user }) {
+  const [month, setMonth] = useState(today().slice(0, 7)); const [cat, setCat] = useState('');
+  const r = useLoad(api, token, 'py.month', { month, category: cat || undefined });
+  const [emp, setEmp] = useState(''); const [rows, setRows] = useState([]); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
+  const person = r.data ? r.data.people.find(p => p.employee === emp) : null;
+  useEffect(() => { if (person) setRows(person.days.map(d => ({ ...d, status: d.status || (d.proposed === 'MISSING_PUNCH' ? '' : d.proposed), reason: d.reason || '' }))); /* eslint-disable-next-line */ }, [emp, r.data]);
+  const set = (i, k, v) => setRows(rs => rs.map((x, j) => j === i ? { ...x, [k]: v } : x));
+  async function save() {
+    setErr(''); setMsg('');
+    try { const d = await api.call('py.verify', { month, employee: emp, days: rows.map(x => ({ date: x.date, status: x.status, otHours: x.otHours, reason: x.reason })) }, token); setMsg(d.verified + ' days verified for ' + emp + '.'); r.reload(); }
+    catch (e) { setErr(e.message && ['INVALID', 'REASON_REQUIRED', 'PERIOD_LOCKED'].includes(e.code) ? e.message : friendly(e)); }
+  }
+  const ro = user.role === 'PAYROLL_APPROVER' || (r.data && r.data.locked);
+  return (
+    <Page title="Verify attendance" sub="Proposed from Gate IN and OUT and HR leave. Only verified days are paid. A change from the proposal needs a reason; a missing punch must be resolved. Shift 08:00 to 20:00 (P5).">
+      <div className="panel form inline"><label>Month</label><input className="text sm" type="month" value={month} onChange={e => { setMonth(e.target.value); setEmp(''); }} />
+        <select className="text sm" value={cat} onChange={e => setCat(e.target.value)}><option value="">Both categories</option><option value="MONTHLY_EMPLOYEE">Monthly</option><option value="DAILY_WAGE_EMPLOYEE">Daily wage</option></select>
+        <select className="text sm" value={emp} onChange={e => setEmp(e.target.value)}><option value="">Choose employee…</option>{(r.data ? r.data.people : []).map(p => <option key={p.employee} value={p.employee}>{p.employee} · {p.name} {p.days.every(d => d.status) ? '✓' : '(' + p.days.filter(d => !d.status).length + ' to verify)'}</option>)}</select>
+        {r.data && r.data.locked ? <Badge kind="warn">Month locked by an approved run</Badge> : null}</div>
+      <Status loading={r.loading && !r.data} error={r.error} />
+      {msg ? <div className="msg info">{msg}</div> : null}{err ? <div className="msg error">{err}</div> : null}
+      {person ? <><div className="table-wrap"><table className="table lines"><thead><tr><th>Date</th><th>IN</th><th>OUT</th><th>Proposed</th><th>Verified status</th><th>OT hours (not paid)</th><th>Reason (if changed)</th></tr></thead>
+        <tbody>{rows.map((x, i) => <tr key={x.date} className={x.status && x.status !== x.proposed ? 'changed' : ''}><td>{dmy(x.date)}</td><td>{dmy(x.firstIn).slice(11)}</td><td>{dmy(x.lastOut).slice(11)}</td><td><Badge kind={x.proposed === 'MISSING_PUNCH' ? 'warn' : ''}>{x.proposed}</Badge></td>
+          <td><select className="text" disabled={ro} value={x.status} onChange={e => set(i, 'status', e.target.value)}><option value="">Choose…</option>{ATT.map(s => <option key={s} value={s}>{s}</option>)}</select></td>
+          <td><input className="text" disabled inputMode="decimal" value={x.otHours || ''} onChange={e => set(i, 'otHours', e.target.value)} /></td>
+          <td><input className="text" disabled={ro} value={x.reason} onChange={e => set(i, 'reason', e.target.value)} /></td></tr>)}</tbody></table></div>
+        {!ro ? <div className="form-actions"><button className="btn primary" onClick={save}>Save verified month for {emp}</button></div> : null}</> : null}
     </Page>
   );
 }

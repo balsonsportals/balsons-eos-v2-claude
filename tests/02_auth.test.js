@@ -60,7 +60,8 @@ test('PIN rules and change-PIN flow', () => {
 });
 
 test('Payroll Approver cannot get a login until P2 is answered', () => {
-  const e = makeEnv(); assert.strictEqual(code(() => e.ctx.Auth.createUser(null, { name: 'Someone', role: 'PAYROLL_APPROVER', tempPin: '739152' })), 'ROLE_WAITING');
+  const e = makeEnv(); assert.strictEqual(code(() => e.ctx.Auth.createUser(null, { name: 'Pramod Muley', role: 'PAYROLL_APPROVER', tempPin: '739152' })), 'NO_ERROR');   // P2 answered
+  e.run('ROLES_WAITING.PAYROLL_APPROVER = "P2"'); assert.strictEqual(code(() => e.ctx.Auth.createUser(null, { name: 'Someone', role: 'PAYROLL_APPROVER', tempPin: '739152' })), 'ROLE_WAITING');
 });
 
 test('Admin controls: cannot disable self or the last Admin; disabling kills the session; reset forces a change', () => {

@@ -13,7 +13,8 @@ var PERMISSIONS = {
   'control.banners': ['*'],            // every signed-in user sees the banner for pauses in force
   'admin.summary': ['ADMIN'], 'admin.exceptions.list': ['ADMIN'], 'admin.roles.view': ['ADMIN'], 'admin.handovers.recent': ['ADMIN'],
   // portal actions: every role except the Payroll Approver (no login until P2); the action itself checks that the portal is the user's own
-  'portal.read': ['ADMIN', 'GATE_MGR', 'HR_MGR', 'PAYROLL_MGR', 'STORE_MGR', 'PURCHASE_MGR', 'OPS_MGR', 'SAFETY_MGR'],
+  'portal.read': ['ADMIN', 'GATE_MGR', 'HR_MGR', 'PAYROLL_MGR', 'STORE_MGR', 'PURCHASE_MGR', 'OPS_MGR', 'SAFETY_MGR', 'PAYROLL_APPROVER'],
+  'approval.decide': ['ADMIN', 'PAYROLL_APPROVER'],          // which records each may decide is fixed in APPROVAL_AUTHORITY
   'portal.write': ['ADMIN', 'GATE_MGR', 'HR_MGR', 'PAYROLL_MGR', 'STORE_MGR', 'PURCHASE_MGR', 'OPS_MGR', 'SAFETY_MGR'],
   'system.selftest': ['ADMIN']
 };
@@ -27,7 +28,10 @@ var Rbac = (function () {
   }
   /** Build-time guard used by the tests and by registration of permissions. */
   function adminHoldsApproval() {
-    return Object.keys(PERMISSIONS).filter(function (a) { return /^approve\./.test(a) && PERMISSIONS[a].indexOf('ADMIN') >= 0; });
+    // approval power never comes from a plain permission; only from APPROVAL_AUTHORITY, each entry carrying the written decision that granted it
+    var bad = Object.keys(PERMISSIONS).filter(function (a) { return /^approve\./.test(a) && PERMISSIONS[a].indexOf('ADMIN') >= 0; });
+    Object.keys(typeof APPROVAL_AUTHORITY === 'undefined' ? {} : APPROVAL_AUTHORITY).forEach(function (k) { var x = APPROVAL_AUTHORITY[k]; if (x.roles.indexOf('ADMIN') >= 0 && !/^P\d+$/.test(x.decision || '')) bad.push(k); });
+    return bad;
   }
   return { allowed: allowed, require: require, adminHoldsApproval: adminHoldsApproval };
 })();

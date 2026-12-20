@@ -13,7 +13,7 @@ function manager(e, role) {
 const ok = (r) => { assert.strictEqual(r.ok, true, JSON.stringify(r.error)); return r.data; };
 const code = (r) => r.ok ? 'OK' : r.error.code;
 function setup() {
-  const e = makeEnv(); withAdmin(e);
+  const e = makeEnv(); const a = withAdmin(e); e.adminCall = (action, data) => e.call(action, data || {}, a.token);
   return { e, hr: manager(e, 'HR_MGR'), gt: manager(e, 'GATE_MGR'), sf: manager(e, 'SAFETY_MGR'), st: manager(e, 'STORE_MGR'), pu: manager(e, 'PURCHASE_MGR'), op: manager(e, 'OPS_MGR'), py: manager(e, 'PAYROLL_MGR') };
 }
 function make(call, module, data, lines) {
@@ -75,10 +75,9 @@ test('a manager works only in their own portal; Admin in all; waiting modules ca
   assert.strictEqual(code(gt('inbox.list', { portal: 'HR' })), 'FORBIDDEN');
   assert.deepStrictEqual(ok(gt('portal.mine')).map(p => p.portal), ['GT']);
   const admin = e.ctx.Auth.listUsers().find(u => u.role === 'ADMIN');
-  assert.strictEqual(code(hr('rec.save', { module: 'HR-LV', data: {} })), 'WAITING_DECISION');
-  assert.strictEqual(code(py('rec.save', { module: 'PY-RUN', data: {} })), 'WAITING_DECISION');
-  assert.strictEqual(code(gt('rec.save', { module: 'GT-MOUT', data: {} })), 'WAITING_DECISION');
-  const meta = ok(py('portal.meta', { portal: 'PY' })); assert.ok(meta.modules.find(m => m.key === 'PY-RUN').waiting.includes('P2'));
+  assert.ok(!Object.values(e.ctx.MODULES).some(m => m.waiting), 'every decision is answered (20 Dec 2026)');
+  assert.strictEqual(code(py('rec.save', { module: 'PY-REC', data: {} })), 'SYSTEM_ONLY');
+  const meta = ok(py('portal.meta', { portal: 'PY' })); assert.strictEqual(meta.modules.find(m => m.key === 'PY-RUN').approval, 'P2');
   assert.ok(admin);
 });
 
@@ -118,8 +117,13 @@ test('Purchase: PO goes to PENDING_APPROVAL and nothing reaches Store; there is 
   assert.strictEqual(ok(pu('rec.get', { module: 'PU-CS', uid: cs.uid })).extra.compare.length, 1);
   const po = make(pu, 'PU-PO', { vendor: ven.docNo, delivery_due: '2027-01-15' }, [{ description: 'Shackle 10T', qty: '10', unit: 'nos', rate: '1000', gst_pct: '18' }]);
   assert.strictEqual(po.state, 'PENDING_APPROVAL'); assert.match(po.reason, /P7/);
-  assert.strictEqual(ok(st('inbox.list', { portal: 'ST' })).length, 0);
-  assert.ok(!Object.keys(e.ctx.ACTIONS).some(a => /approve/.test(a)));
+  assert.strictEqual(ok(st('inbox.list', { portal: 'ST' })).length, 0, 'nothing reaches Store before approval');
+  assert.strictEqual(code(pu('rec.approve', { module: 'PU-PO', uid: po.uid, rowVersion: po.rowVersion })), 'FORBIDDEN', 'the Purchase Manager cannot approve');
+  const adm = e.adminCall; const ap = adm('rec.approve', { module: 'PU-PO', uid: po.uid, rowVersion: po.rowVersion });
+  assert.strictEqual(ap.ok, true, JSON.stringify(ap)); assert.strictEqual(ap.data.state, 'APPROVED'); assert.match(ap.data.reason, /P7/);
+  const h05 = ok(st('inbox.list', { portal: 'ST' })).find(x => x.code === 'H05'); assert.ok(h05); assert.strictEqual(h05.payload.lines.length, 1);
+  const ve = make(pu, 'PU-VE', { vendor: ven.docNo, period: '2026-27 Q3', price: '4', quality: '5', delivery: '3', documents: '4', service: '4' });
+  assert.strictEqual(ok(pu('rec.get', { module: 'PU-VE', uid: ve.uid })).extra.score, 4);
 });
 
 test('Operations: only people inside and cleared, and only inspected equipment, can be deployed; MR goes to Store (H10) and the issue comes back (H11)', () => {
@@ -168,4 +172,103 @@ test('Emergency Control: pausing a portal stops saving there only; reading conti
   assert.strictEqual(code(hr('rec.list', { module: 'EMP' })), 'OK');
   assert.strictEqual(code(gt('rec.save', { module: 'GT-VIS', data: { visitor_name: 'V' } })), 'OK');
   assert.ok(!JSON.stringify(e.store.table('AUDIT_LOG').all()).includes('9876543210'));
+});
+
+test('MD approves own-made records never (maker-checker); outward challan: approved by MD -> Gate lets material out (H04), stock goes down', () => {
+  const { e, st, gt } = setup(); const adm = e.adminCall;
+  const it = make(st, 'ITM', { name: 'Web sling 10T', category: 'LF Lifting Equipment', unit: 'nos' });
+  make(st, 'ST-GRN', { gate_ref: 'BHLS-GT-MIN-0001', party: 'X' }, [{ item: it.docNo, qty_received: '6', qty_accepted: '6' }]);
+  const chl = make(st, 'ST-CHL', { party: 'JTRWFPL', vehicle_no: 'OD02ZT4455', kind: 'RETURNABLE', expected_back: '2027-01-15', purpose: 'Job work' }, [{ item: it.docNo, description: 'Web sling 10T 6m', unit: 'NOS', qty: '4' }]);
+  assert.strictEqual(chl.state, 'PENDING_APPROVAL');
+  const mo = ok(gt('rec.save', { module: 'GT-MOUT', data: { challan_ref: chl.docNo, vehicle_no: 'OD02ZT4455' } }));
+  assert.strictEqual(code(gt('rec.submit', { module: 'GT-MOUT', uid: mo.uid, rowVersion: mo.rowVersion })), 'NO_CLEARANCE');
+  assert.strictEqual(ok(adm('rec.approve', { module: 'ST-CHL', uid: chl.uid, rowVersion: chl.rowVersion })).state, 'APPROVED');
+  assert.strictEqual(ok(st('store.stock'))[0].available, 2);
+  const mo2 = ok(gt('rec.get', { module: 'GT-MOUT', uid: mo.uid })); assert.strictEqual(ok(gt('rec.submit', { module: 'GT-MOUT', uid: mo2.uid, rowVersion: mo2.rowVersion })).state, 'VALID');
+  assert.strictEqual(ok(gt('inbox.list', { portal: 'GT', status: 'ACCEPTED' })).length, 1);
+  const again = ok(gt('rec.save', { module: 'GT-MOUT', data: { challan_ref: chl.docNo, vehicle_no: 'X' } })); assert.strictEqual(code(gt('rec.submit', { module: 'GT-MOUT', uid: again.uid, rowVersion: again.rowVersion })), 'ALREADY_OUT');
+  const own = ok(adm('rec.save', { module: 'ST-ADJ', data: { reason: 'Admin made this' }, lines: [{ item: it.docNo, qty_change: '1' }] }));
+  const ownS = ok(adm('rec.submit', { module: 'ST-ADJ', uid: own.uid, rowVersion: own.rowVersion }));
+  assert.strictEqual(code(adm('rec.approve', { module: 'ST-ADJ', uid: ownS.uid, rowVersion: ownS.rowVersion })), 'MAKER_CHECKER');
+  const sb = ok(adm('rec.save', { module: 'ST-ADJ', data: { reason: 'Store made this' }, lines: [{ item: it.docNo, qty_change: '1' }] }));
+  const adj = make(st, 'ST-ADJ', { reason: 'Found one more' }, [{ item: it.docNo, qty_change: '1' }]);
+  assert.strictEqual(code(adm('rec.sendBack', { module: 'ST-ADJ', uid: adj.uid, rowVersion: adj.rowVersion, reason: 'no' })), 'REASON_REQUIRED');
+  const back = ok(adm('rec.sendBack', { module: 'ST-ADJ', uid: adj.uid, rowVersion: adj.rowVersion, reason: 'Attach the count sheet' })); assert.strictEqual(back.state, 'NEEDS_FIX');
+  assert.ok(ok(adm('approvals.waiting')).some(x => x.module === 'ST-ADJ' && x.mine)); assert.ok(sb);
+});
+
+test('tools (P3): the list loads with IDs kept exactly and quantity 0; issue, return, missing; dossier shows a tool and a person across portals', () => {
+  const { e, st, hr, gt, sf } = setup(); const adm = e.adminCall;
+  const r = ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Wire rope sling 20T x 6M', category: 'LF' }, { tool_id: 'bhls-pt-0007', name: 'Angle grinder', category: 'Power Tools' }, { tool_id: 'X-1', name: 'Bad', category: 'CB' }] }));
+  assert.strictEqual(r.created, 0); assert.strictEqual(r.refused.length, 1, 'nothing loads while a row is refused');
+  const r2 = ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Wire rope sling 20T x 6M', category: 'LF' }, { tool_id: 'bhls-pt-0007', name: 'Angle grinder', category: 'Power Tools' }] }));
+  assert.strictEqual(r2.created, 2); assert.strictEqual(ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'x', category: 'LF' }] })).skipped, 1);
+  const tools = ok(st('rec.list', { module: 'TOOL' })); assert.deepStrictEqual(tools.map(t => t.docNo).sort(), ['BHLS-LF-0001', 'BHLS-PT-0007']); assert.ok(tools.every(t => t.data.qty === '0'));
+  make(hr, 'EMP', EMP);
+  const iss = make(st, 'ST-TIS', { tool: 'BHLS-LF-0001', issued_to: 'BHLS-EMP-0001', condition_out: 'GOOD' });
+  const i2 = ok(st('rec.save', { module: 'ST-TIS', data: { tool: 'BHLS-LF-0001', issued_to: 'BHLS-EMP-0002', condition_out: 'GOOD' } }));
+  assert.strictEqual(code(st('rec.submit', { module: 'ST-TIS', uid: i2.uid, rowVersion: i2.rowVersion })), 'TOOL_OUT');
+  assert.strictEqual(ok(st('store.tools')).find(t => t.tool === 'BHLS-LF-0001').status, 'ISSUED');
+  make(st, 'ST-TRN', { issue_ref: iss.docNo, returned_by: 'BHLS-EMP-0001', condition: 'MISSING' });
+  assert.strictEqual(ok(st('store.tools')).find(t => t.tool === 'BHLS-LF-0001').status, 'MISSING');
+  assert.strictEqual(code(st('rec.save', { module: 'TOOL', data: { tool_id: 'BHLS-LF-0001', name: 'dup', category: 'LF Lifting Equipment' } })), 'DUPLICATE_ID');
+  const ds = ok(adm('dossier.get', { id: 'BHLS-LF-0001' })); assert.strictEqual(ds.subject.module, 'TOOL'); assert.strictEqual(ds.related.length, 2); assert.strictEqual(ds.tool.status, 'MISSING');
+  make(sf, 'SF-TRN', { person: 'BHLS-EMP-0001', training: 'Induction', gate_clearance: true, valid_to: '2027-06-30' }); make(gt, 'GT-IN', { person: 'BHLS-EMP-0001' });
+  const dp = ok(adm('dossier.get', { id: 'BHLS-EMP-0001' })); assert.strictEqual(dp.subject.module, 'EMP'); assert.ok(dp.related.some(x => x.portal === 'GT') && dp.related.some(x => x.portal === 'ST') && dp.related.some(x => x.portal === 'SF')); assert.strictEqual(dp.gate.inside, true);
+  const dm = ok(st('dossier.get', { id: 'BHLS-EMP-0001' })); assert.ok(dm.related.every(x => x.portal === 'ST'), 'a manager sees only their own portal'); assert.strictEqual(dm.subject, null);
+});
+
+test('Payroll Approver (P2) reads Payroll only and cannot save records', () => {
+  const e = makeEnv(); withAdmin(e); const pa = manager(e, 'PAYROLL_APPROVER');
+  assert.deepStrictEqual(ok(pa('portal.mine')).map(p => p.portal), ['PY']);
+  assert.strictEqual(code(pa('rec.save', { module: 'PY-ADV', data: {} })), 'FORBIDDEN');
+  assert.strictEqual(code(pa('rec.list', { module: 'EMP' })), 'FORBIDDEN');
+  assert.strictEqual(code(pa('rec.list', { module: 'PY-ADV' })), 'OK');
+});
+
+test('payroll (P6 = locked payslip rules): verify attendance, run, approve by the Payroll Approver, payslips, advance recovery, payment release', () => {
+  const { e, hr, py } = setup(); const adm = e.adminCall; const pa = manager(e, 'PAYROLL_APPROVER');
+  make(hr, 'EMP', EMP);
+  // monthly employee: structure from the locked salary slip example
+  make(py, 'PYM', { employee: 'BHLS-EMP-0001', name: 'Suresh Patil', category: 'MONTHLY_EMPLOYEE', effective_from: '2026-04-01', date_of_joining: '2025-04-01', basic: '12000', da: '3000', hra: '4000', conveyance: '1600', special: '1400', pf_applicable: true, esic_applicable: true, bank: 'SBI', bank_last4: '4417' });
+  const adv = make(py, 'PY-ADV', { person: 'BHLS-EMP-0001', advance_date: '2026-11-05', purpose: 'Medical', amount: '5000', instalment: '1000' });
+  ok(adm('rec.approve', { module: 'PY-ADV', uid: adv.uid, rowVersion: adv.rowVersion }));
+  const m = ok(py('py.month', { month: '2026-11', employee: 'BHLS-EMP-0001' })).people[0]; assert.strictEqual(m.days.length, 30);
+  const run0 = ok(py('rec.save', { module: 'PY-RUN', data: { month: '2026-11', category: 'MONTHLY_EMPLOYEE' } }));
+  assert.strictEqual(code(py('rec.submit', { module: 'PY-RUN', uid: run0.uid, rowVersion: run0.rowVersion })), 'PAYROLL_EXCEPTIONS', 'unverified days stop the run');
+  assert.strictEqual(code(py('py.verify', { month: '2026-11', employee: 'BHLS-EMP-0001', days: [{ date: '2026-11-01', status: 'PRESENT' }] })), 'REASON_REQUIRED');
+  const days = m.days.map((d, i) => ({ date: d.date, status: i === 9 ? 'ABSENT' : (i % 7 === 0 ? 'WEEKLY_OFF' : 'PRESENT'), reason: i === 9 ? '' : 'Gate records checked by hand' }));
+  ok(py('py.verify', { month: '2026-11', employee: 'BHLS-EMP-0001', days }));
+  const r1 = ok(py('rec.get', { module: 'PY-RUN', uid: run0.uid })); const run = ok(py('rec.submit', { module: 'PY-RUN', uid: r1.uid, rowVersion: r1.rowVersion }));
+  assert.strictEqual(run.state, 'PENDING_APPROVAL');
+  const o = JSON.parse(ok(py('rec.get', { module: 'PY-RUN', uid: run.uid })).lines[0].detail);
+  // the locked slip: 29 of 30 days -> gross 21,267; PF 1,740 on 14,500; ESIC not applicable; advance 1,000; net 18,527
+  assert.strictEqual(o.days.paid, 29); assert.strictEqual(o.gross, 21267); assert.strictEqual(o.deductions[0].amount, 1740); assert.strictEqual(o.totalDeductions, 2740); assert.strictEqual(o.net, 18527);
+  assert.deepStrictEqual(o.employer.slice(0, 3).map(x => x.amount), [1208, 532, 73]);
+  assert.strictEqual(code(adm('rec.approve', { module: 'PY-RUN', uid: run.uid, rowVersion: run.rowVersion })), 'FORBIDDEN', 'the MD does not approve payroll runs (P2)');
+  const ap = ok(pa('rec.approve', { module: 'PY-RUN', uid: run.uid, rowVersion: run.rowVersion })); assert.strictEqual(ap.state, 'APPROVED');
+  const slips = ok(py('rec.list', { module: 'PY-MS' })); assert.strictEqual(slips.length, 1); assert.strictEqual(slips[0].data.net, '18527.00');
+  assert.strictEqual(ok(py('rec.list', { module: 'PY-REC' }))[0].data.amount, '1000.00');
+  assert.strictEqual(code(py('py.verify', { month: '2026-11', employee: 'BHLS-EMP-0001', days: [{ date: '2026-11-02', status: 'PRESENT' }] })), 'PERIOD_LOCKED');
+  const pay = ok(py('rec.save', { module: 'PY-PAY', data: { run_ref: run.docNo, payment_date: '2026-12-07', mode: 'Bank transfer' }, lines: [{ employee: 'BHLS-EMP-0001', amount: '18000', payment_ref: 'UTR1' }] }));
+  assert.strictEqual(code(py('rec.submit', { module: 'PY-PAY', uid: pay.uid, rowVersion: pay.rowVersion })), 'INVALID', 'must equal net pay');
+  const p2 = ok(py('rec.save', { module: 'PY-PAY', uid: pay.uid, rowVersion: pay.rowVersion, data: { run_ref: run.docNo, payment_date: '2026-12-07', mode: 'Bank transfer' }, lines: [{ employee: 'BHLS-EMP-0001', amount: '18527', payment_ref: 'UTR1' }] }));
+  const ps = ok(py('rec.submit', { module: 'PY-PAY', uid: p2.uid, rowVersion: p2.rowVersion })); assert.strictEqual(ps.state, 'PENDING_APPROVAL');
+  ok(pa('rec.approve', { module: 'PY-PAY', uid: ps.uid, rowVersion: ps.rowVersion }));
+  assert.strictEqual(ok(py('rec.list', { module: 'PY-MS' }))[0].data.paid_on, '2026-12-07');
+  const dup = ok(py('rec.save', { module: 'PY-PAY', data: { run_ref: run.docNo, payment_date: '2026-12-08', mode: 'Cash' }, lines: [{ employee: 'BHLS-EMP-0001', amount: '18527', payment_ref: 'UTR2' }] }));
+  assert.strictEqual(code(py('rec.submit', { module: 'PY-PAY', uid: dup.uid, rowVersion: dup.rowVersion })), 'DUPLICATE_PAYMENT');
+});
+
+test('payroll daily wage: locked wage slip layout; 24 days + 1 paid holiday at 650; no overtime (site rule); no PF/ESIC', () => {
+  const { e, hr, py } = setup();
+  make(hr, 'EMP', Object.assign({}, EMP, { category: 'DAILY_WAGE_EMPLOYEE' }));
+  make(py, 'PYM', { employee: 'BHLS-EMP-0001', name: 'Ramesh Nayak', category: 'DAILY_WAGE_EMPLOYEE', effective_from: '2026-02-10', date_of_joining: '2026-02-10', daily_rate: '650' });
+  const m = ok(py('py.month', { month: '2026-11', employee: 'BHLS-EMP-0001' })).people[0];
+  let worked = 0; const days = m.days.map((d, i) => { let s = 'WEEKLY_OFF', ot = 0; if (i === 0) s = 'HOLIDAY'; else if (i === 1) s = 'ABSENT'; else if (worked < 24) { s = 'PRESENT'; worked++; } return { date: d.date, status: s, otHours: ot, reason: s === 'ABSENT' ? '' : 'checked' }; });
+  assert.strictEqual(code(py('py.verify', { month: '2026-11', employee: 'BHLS-EMP-0001', days: [{ date: days[2].date, status: 'PRESENT', otHours: 2, reason: 'checked' }] })), 'INVALID', 'no overtime');
+  ok(py('py.verify', { month: '2026-11', employee: 'BHLS-EMP-0001', days }));
+  const o = ok(py('py.preview', { month: '2026-11', category: 'DAILY_WAGE_EMPLOYEE' })).lines[0];
+  assert.strictEqual(o.days.worked, 24); assert.strictEqual(o.days.otHours, 0);
+  assert.strictEqual(o.gross, 16250); assert.ok(!o.deductions.some(x => /Provident|ESIC/.test(x.name)));
 });

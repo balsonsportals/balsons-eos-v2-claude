@@ -9,7 +9,7 @@
 var AREAS = ['Wheel Forging Line', 'Axle Forging Line', 'Machine Shop - FFG Axle', 'Machine Shop - FFG/MAG', 'Machine Shop - Gantry Operations', 'Die Shop'];   // R2: never merged
 var STORE_CATEGORIES = ['LF Lifting Equipment', 'PT Power Tools', 'MT Measuring Tools', 'HF Hydraulic Tools', 'CC Cutting Tools', 'ELE Electrical Tools', 'SF Safety Equipment', 'HT Hand Tools'];   // R2; ELE never CB
 var PAY_CATEGORIES = ['MONTHLY_EMPLOYEE', 'DAILY_WAGE_EMPLOYEE'];   // R2
-var ROLE_PORTAL = { GATE_MGR: 'GT', HR_MGR: 'HR', PAYROLL_MGR: 'PY', STORE_MGR: 'ST', PURCHASE_MGR: 'PU', OPS_MGR: 'OP', SAFETY_MGR: 'SF' };
+var ROLE_PORTAL = { PAYROLL_APPROVER: 'PY', GATE_MGR: 'GT', HR_MGR: 'HR', PAYROLL_MGR: 'PY', STORE_MGR: 'ST', PURCHASE_MGR: 'PU', OPS_MGR: 'OP', SAFETY_MGR: 'SF' };
 var PORTAL_TITLE = { AD: 'Admin / Master Control', GT: 'Gate Entry', HR: 'HR', PY: 'Payroll', ST: 'Store', PU: 'Purchase', OP: 'Operations', SF: 'Safety' };
 var PORTAL_NO = { AD: '00', GT: '01', HR: '02', PY: '03', ST: '04', PU: '05', OP: '06', SF: '07' };
 
@@ -25,7 +25,7 @@ function req(x) { var o = { required: true }; Object.keys(x || {}).forEach(funct
 
 var MODULES = (function () {
   var M = {};
-  function add(key, def) { def.key = key; def.idType = def.idType || key; def.portal = def.portal || ID_TYPES[def.idType].portal; M[key] = def; }
+  function add(key, def) { def.key = key; if (!def.ownId) def.idType = def.idType || key; def.portal = def.portal || ID_TYPES[def.idType].portal; M[key] = def; }
   var person = function (label, x) { return F('person', label || 'Person (BHLS-EMP or BHLS-LAB)', 'person', req(x)); };
   var lines = function (sheet, fields) { return { sheet: sheet, fields: fields }; };
 
@@ -49,7 +49,9 @@ var MODULES = (function () {
   add('HR-DOC', { label: 'HR documents', sheet: 'HR_DOCUMENTS', title: 'doc_type', fields: [
     person(), F('doc_type', 'Document type', 'text', REQ), F('id_last4', 'Last 4 characters of the ID number only', 'last4'), F('file_link', 'File link (Drive)'),
     F('valid_to', 'Valid to', 'date'), F('checked_original', 'Copy checked against the original', 'bool')] });
-  add('HR-LV', { label: 'Leave', sheet: 'LEAVE_APPLICATIONS', waiting: 'P6', waitingNote: 'Leave types and balances', fields: [person(), F('from_date', 'From', 'date', REQ), F('to_date', 'To', 'date', REQ)] });
+  add('HR-LV', { label: 'Leave', sheet: 'LEAVE_APPLICATIONS', title: 'person', fields: [person(), F('leave_type', 'Leave', 'select', req({ options: ['Paid leave', 'Leave without pay'] })),
+    F('from_date', 'From', 'date', REQ), F('to_date', 'To', 'date', REQ), F('reason', 'Reason')], handovers: [{ code: 'H08', to: 'PY', on: ['submit'] }],
+    note: 'Approved leave recorded by HR; it reaches Payroll (H08) and is proposed in attendance. Monthly employees: paid leave is paid, leave without pay is loss of pay. Daily-wage: leave is unpaid (P6).' });
   add('HR-JN', { label: 'Joining', sheet: 'JOINING', title: 'person', fields: [
     F('person', 'Employee', 'ref', req({ ref: 'EMP' })), F('joining_date', 'Joining date', 'date', REQ), F('remarks', 'Remarks', 'textarea')],
     handovers: [{ code: 'H08', to: 'PY', on: ['submit'] }, { code: 'H09', to: 'SF', on: ['submit'] }] });
@@ -75,7 +77,9 @@ var MODULES = (function () {
     F('party', 'Supplier / party', 'text', REQ), F('challan_no', 'Challan / DC number'), F('po_ref', 'PO number'), F('vehicle_no', 'Vehicle number'), F('remarks', 'Remarks', 'textarea')],
     lines: lines('MATERIAL_LINES', [F('description', 'Material', 'text', REQ), F('qty', 'Quantity', 'number', REQ), F('unit', 'Unit', 'text', REQ)]),
     note: 'Recording an arrival does not authorise entry into the site.', handovers: [{ code: 'H03', to: 'ST', on: ['submit'] }] });
-  add('GT-MOUT', { label: 'Material outward', sheet: 'MATERIAL_OUT', waiting: 'P29', waitingNote: 'Store outward challan number and the locked challan v4 design (material may leave only against an approved Store challan, H04)', fields: [F('challan_ref', 'Store challan', 'text', REQ)] });
+  add('GT-MOUT', { label: 'Material outward', sheet: 'MATERIAL_OUT', title: 'challan_ref', fields: [
+    F('challan_ref', 'Approved Store challan (BHLS-ST-CHL)', 'text', REQ), F('vehicle_no', 'Vehicle number', 'text', REQ), F('remarks', 'Remarks')],
+    note: 'Material leaves only against a Store challan approved by the MD and handed over to the Gate (H04).' });
   add('GT-RGP', { label: 'RGP (returnable)', sheet: 'RGP', title: 'party', print: 'slip', returnable: true, fields: [
     F('party', 'Party', 'text', REQ), F('expected_return', 'Expected return date', 'date', REQ), F('vehicle_no', 'Vehicle number'), F('remarks', 'Remarks', 'textarea')],
     lines: lines('RETURNABLE_LINES', [F('description', 'Material', 'text', REQ), F('qty', 'Quantity', 'number', REQ), F('unit', 'Unit', 'text', REQ)]) });
@@ -87,16 +91,35 @@ var MODULES = (function () {
     handovers: [{ code: 'H15', to: 'ST', on: ['submit'] }] });
 
   // ---------- 03 Payroll ----------
-  add('PY-RUN', { label: 'Payroll run', sheet: 'PAYROLL_RUNS', waiting: 'P2, P5, P6', waitingNote: 'Payroll rules, shift details and the Payroll Approver', fields: [] });
-  add('PY-MS', { label: 'Monthly payslip', sheet: 'PAYSLIPS_MONTHLY', waiting: 'P5, P6', waitingNote: 'Every earning, deduction, statutory and proration column', fields: [] });
-  add('PY-DS', { label: 'Daily-wage payslip', sheet: 'PAYSLIPS_DAILY', waiting: 'P5, P6', waitingNote: 'Every earning, deduction, statutory and proration column', fields: [] });
+  // P6, 20 Dec 2026: the rules printed on the locked v1.0 payslips (salary slip v2, wage slip v2) are adopted; see 19_Payroll.js
+  add('PYM', { label: 'Payroll master', sheet: 'PAYROLL_MASTER', master: true, portal: 'PY', ownId: 'employee', title: 'name', fromHandover: 'H08', fields: [
+    F('employee', 'Employee (BHLS-EMP)', 'person', REQ), F('name', 'Name', 'text', REQ), F('designation', 'Designation / trade'), F('department', 'Department'), F('date_of_joining', 'Date of joining', 'date'),
+    F('category', 'Payroll category', 'select', req({ options: PAY_CATEGORIES })), F('effective_from', 'Structure effective from', 'date', REQ),
+    F('basic', 'Basic (monthly)', 'money'), F('da', 'Dearness allowance (monthly)', 'money'), F('hra', 'House rent allowance (monthly)', 'money'), F('conveyance', 'Conveyance (monthly)', 'money'), F('special', 'Special allowance (monthly)', 'money'),
+    F('daily_rate', 'Daily wage rate (daily-wage only)', 'money'), F('pf_applicable', 'PF applies (monthly employees)', 'bool'), F('esic_applicable', 'ESIC may apply (monthly employees)', 'bool'),
+    F('professional_tax', 'Professional tax per month', 'money'), F('tds', 'Income tax (TDS) per month', 'money'),
+    F('uan_last4', 'UAN (last 4 only)', 'last4'), F('esic_ip', 'ESIC IP number'), F('pan_last4', 'PAN (last 4 only)', 'last4'), F('bank', 'Bank name'), F('bank_last4', 'Bank account (last 4 only)', 'last4'),
+    F('payment_mode', 'Payment mode', 'select', { options: ['Bank transfer', 'Cash', 'Cheque'] })],
+    note: 'Salary and bank data are seen only by Payroll and Admin. Sensitive numbers keep only their last 4 characters.' });
+  add('PY-RUN', { label: 'Payroll run', sheet: 'PAYROLL_RUNS', title: 'month', approval: 'P2', fields: [
+    F('month', 'Month (YYYY-MM)', 'text', REQ), F('category', 'Category', 'select', req({ options: PAY_CATEGORIES })), F('remarks', 'Remarks')],
+    lines: lines('RUN_LINES', [F('employee', 'Employee', 'text', { system: true }), F('name', 'Name', 'text', { system: true }), F('gross', 'Gross', 'money', { system: true }),
+      F('deductions', 'Deductions', 'money', { system: true }), F('net', 'Net pay', 'money', { system: true }), F('detail', 'Calculation', 'text', { system: true })]),
+    calcLines: true, note: 'Prepared by the Payroll Manager; approved by the Payroll Approver (P2). Uses only verified attendance. Approval locks the month and issues the payslips.' });
+  add('PY-MS', { label: 'Monthly payslip', sheet: 'PAYSLIPS_MONTHLY', title: 'name', systemOnly: true, print: 'payslip', fields: [F('employee', 'Employee', 'text'), F('name', 'Name', 'text'), F('month', 'Month', 'text'), F('run_ref', 'Payroll run', 'text'), F('net', 'Net pay', 'money'), F('paid_on', 'Paid on', 'date'), F('detail', 'Calculation', 'text', { system: true })] });
+  add('PY-DS', { label: 'Daily-wage payslip', sheet: 'PAYSLIPS_DAILY', title: 'name', systemOnly: true, print: 'payslip', fields: [F('employee', 'Employee', 'text'), F('name', 'Name', 'text'), F('month', 'Month', 'text'), F('run_ref', 'Payroll run', 'text'), F('net', 'Net pay', 'money'), F('paid_on', 'Paid on', 'date'), F('detail', 'Calculation', 'text', { system: true })] });
   add('PY-ADV', { label: 'Cash advance', sheet: 'CASH_ADVANCES', title: 'person', approval: 'P7', fields: [
-    person('Employee', { ref: 'EMP' }), F('advance_date', 'Date given', 'date', REQ), F('amount', 'Amount (INR)', 'money', REQ), F('remarks', 'Remarks')],
-    note: 'Recorded as an advance, never as wages. Recovery rules wait on P6.' });
-  add('PY-REC', { label: 'Advance recovery', sheet: 'ADVANCE_RECOVERIES', waiting: 'P6', waitingNote: 'Recovery rules', fields: [] });
+    person('Employee', { ref: 'EMP' }), F('advance_date', 'Date given', 'date', REQ), F('purpose', 'Purpose', 'text', REQ), F('amount', 'Amount (INR)', 'money', REQ),
+    F('instalment', 'Recovery per payroll (INR)', 'money', REQ), F('remarks', 'Remarks')],
+    note: 'Recorded as an advance, never as wages. Approved by the MD (P7); recovered in each payroll by the instalment set here, never more than the balance.' });
+  add('PY-REC', { label: 'Advance recovery', sheet: 'ADVANCE_RECOVERIES', title: 'advance_ref', systemOnly: true, fields: [F('advance_ref', 'Advance', 'text'), F('employee', 'Employee', 'text'), F('run_ref', 'Payroll run', 'text'), F('amount', 'Recovered (INR)', 'money')],
+    note: 'Written by an approved payroll run; never typed by hand.' });
   add('PY-ADJ', { label: 'Adjustment', sheet: 'ADJUSTMENTS', title: 'person', approval: 'P7', fields: [
     person('Employee', { ref: 'EMP' }), F('period', 'Period (YYYY-MM)', 'text', REQ), F('amount', 'Amount (INR, minus for a deduction)', 'money', REQ), F('reason', 'Reason', 'textarea', REQ)] });
-  add('PY-PAY', { label: 'Payment batch', sheet: 'PAYMENT_BATCHES', waiting: 'P2', waitingNote: 'Release by the Payroll Approver only', fields: [] });
+  add('PY-PAY', { label: 'Payment batch', sheet: 'PAYMENT_BATCHES', title: 'run_ref', approval: 'P2', fields: [
+    F('run_ref', 'Approved payroll run', 'docref', req({ refs: ['PY-RUN'] })), F('payment_date', 'Payment date', 'date', REQ), F('mode', 'Mode', 'select', req({ options: ['Bank transfer', 'Cash', 'Cheque'] }))],
+    lines: lines('PAYMENT_LINES', [F('employee', 'Employee', 'text', REQ), F('amount', 'Amount paid (INR)', 'money', REQ), F('payment_ref', 'Payment reference (UTR / cheque / receipt)', 'text', REQ)]),
+    note: 'Released by the Payroll Approver only (P2). A payslip is never a payment; duplicate payment references are refused.' });
 
   // ---------- 04 Store ----------
   add('ITM', { label: 'Items', sheet: 'ITEMS', master: true, title: 'name', fields: [
@@ -113,18 +136,33 @@ var MODULES = (function () {
   add('ST-RET', { label: 'Return', sheet: 'RETURNS', title: 'issue_ref', fields: [F('issue_ref', 'Issue number (BHLS-ST-ISS)', 'docref', req({ refs: ['ST-ISS'] })), F('returned_by', 'Returned by (person ID)', 'text', REQ)],
     lines: lines('RETURN_LINES', [F('item', 'Item', 'ref', req({ ref: 'ITM' })), F('qty', 'Quantity', 'number', REQ), F('condition', 'Condition', 'select', req({ options: ['GOOD', 'DAMAGED'] }))]),
     stock: { field: 'qty', sign: 1, onlyIf: { condition: 'GOOD' } } });
-  add('ST-TAL', { label: 'Tool allocation', sheet: 'TOOL_ALLOCATIONS', waiting: 'P3', waitingNote: 'The validated 264-tool master', fields: [] });
-  add('ST-TIS', { label: 'Tool issue', sheet: 'TOOL_ISSUES', waiting: 'P3', waitingNote: 'The validated 264-tool master', fields: [] });
-  add('ST-TRN', { label: 'Tool return', sheet: 'TOOL_RETURNS', waiting: 'P3', waitingNote: 'The validated 264-tool master', fields: [] });
+  // P3, 20 Dec 2026: keep all 264 tools with their existing IDs, quantity 0 until counted
+  add('TOOL', { label: 'Tools', sheet: 'TOOLS', master: true, portal: 'ST', ownId: 'tool_id', title: 'name', fields: [
+    F('tool_id', 'Tool ID (existing, kept exactly)', 'text', REQ), F('name', 'Tool name', 'text', REQ), F('category', 'Category', 'select', req({ options: STORE_CATEGORIES })),
+    F('make', 'Make'), F('capacity', 'Size / capacity'), F('serial_no', 'Serial number'), F('location', 'Location'), F('qty', 'Quantity', 'number', { fixedNew: '0' }), F('remarks', 'Remarks')] });
+  add('ST-TAL', { label: 'Tool allocation', sheet: 'TOOL_ALLOCATIONS', title: 'tool', fields: [
+    F('tool', 'Tool', 'ref', req({ ref: 'TOOL' })), F('allocated_to', 'Allocated to (person ID)'), F('area', 'Work area', 'select', { options: AREAS }), F('from_date', 'From', 'date', REQ), F('remarks', 'Remarks')] });
+  add('ST-TIS', { label: 'Tool issue', sheet: 'TOOL_ISSUES', title: 'tool', fields: [
+    F('tool', 'Tool', 'ref', req({ ref: 'TOOL' })), F('issued_to', 'Issued to (person ID)', 'text', REQ), F('work_order', 'Work order number'), F('area', 'Area', 'select', { options: AREAS }),
+    F('expected_return', 'Expected return', 'date'), F('condition_out', 'Condition when issued', 'select', req({ options: ['GOOD', 'DAMAGED'] }))],
+    note: 'A tool already out, or whose inspection is overdue or failed, cannot be issued.' });
+  add('ST-TRN', { label: 'Tool return', sheet: 'TOOL_RETURNS', title: 'issue_ref', fields: [
+    F('issue_ref', 'Tool issue number (BHLS-ST-TIS)', 'docref', req({ refs: ['ST-TIS'], openOnly: true })), F('returned_by', 'Returned by (person ID)', 'text', REQ),
+    F('condition', 'Condition', 'select', req({ options: ['GOOD', 'DAMAGED', 'MISSING'] })), F('remarks', 'Remarks')] });
   add('ST-ADJ', { label: 'Stock adjustment', sheet: 'STOCK_ADJUSTMENTS', title: 'reason', approval: 'P7', fields: [F('reason', 'Reason', 'textarea', REQ)],
     lines: lines('ADJUSTMENT_LINES', [F('item', 'Item', 'ref', req({ ref: 'ITM' })), F('qty_change', 'Change (+ or -)', 'number', REQ)]),
     stock: { field: 'qty_change', sign: 1, onlyApproved: true }, note: 'Stock changes only after approval; the approver is set by the delegation of powers (P7).' });
   add('ST-REC', { label: 'Stock reconciliation', sheet: 'STOCK_RECONCILIATIONS', title: 'DOC_DATE', fields: [F('remarks', 'Remarks')],
     lines: lines('RECONCILIATION_LINES', [F('item', 'Item', 'ref', req({ ref: 'ITM' })), F('physical_qty', 'Physical count', 'number', REQ), F('ledger_qty', 'Ledger', 'number', { system: true }), F('difference', 'Difference', 'number', { system: true })]) });
   add('ST-INS', { label: 'Inspection and calibration', sheet: 'INSPECTIONS', title: 'item', expiry: 'next_due', fields: [
-    F('item', 'Item', 'ref', req({ ref: 'ITM' })), F('inspection_date', 'Inspection date', 'date', REQ), F('next_due', 'Next due', 'date', REQ),
+    F('item', 'Item number or tool ID', 'itemOrTool', REQ), F('inspection_date', 'Inspection date', 'date', REQ), F('next_due', 'Next due', 'date', REQ),
     F('result', 'Result', 'select', req({ options: ['PASS', 'FAIL'] })), F('certificate_no', 'Certificate number'), F('inspected_by', 'Inspected by')],
-    note: 'An item whose inspection is overdue or failed cannot be issued.' });
+    note: 'An item or tool whose inspection is overdue or failed cannot be issued.' });
+  add('ST-CHL', { label: 'Outward challan', sheet: 'CHALLANS', title: 'party', approval: 'P7', print: 'challan', fields: [
+    F('party', 'To (party)', 'text', REQ), F('party_address', 'Party address and GSTIN', 'textarea'), F('vehicle_no', 'Vehicle number', 'text', REQ),
+    F('kind', 'Material', 'select', req({ options: ['RETURNABLE', 'NON-RETURNABLE'] })), F('expected_back', 'Expected back by', 'date'), F('purpose', 'Purpose / note', 'textarea', REQ), F('signatory', 'Authorised signatory')],
+    lines: lines('CHALLAN_LINES', [F('item', 'Item number or tool ID (if from stock)', 'text'), F('description', 'Description', 'text', REQ), F('unit', 'Unit', 'text', REQ), F('qty', 'Quantity', 'number', REQ)]),
+    handovers: [{ code: 'H04', to: 'GT', on: ['approve'] }], note: 'Printed exactly as the locked challan v4. Approved by the MD (P7); then the Gate may let the material out (H04).' });
 
   // ---------- 05 Purchase ----------
   add('VEN', { label: 'Vendors', sheet: 'VENDORS', master: true, title: 'name', fields: [
@@ -142,10 +180,13 @@ var MODULES = (function () {
   add('PU-PO', { label: 'Purchase order', sheet: 'PURCHASE_ORDERS', title: 'vendor', approval: 'P7', fields: [
     F('vendor', 'Vendor', 'ref', req({ ref: 'VEN' })), F('cs_ref', 'Comparative statement'), F('delivery_due', 'Delivery due', 'date', REQ), F('freight', 'Freight (INR)', 'money'), F('terms', 'Terms', 'textarea')],
     lines: lines('PO_LINES', [F('description', 'Item / description', 'text', REQ), F('qty', 'Quantity', 'number', REQ), F('unit', 'Unit', 'text', REQ), F('rate', 'Rate (INR)', 'money', REQ), F('gst_pct', 'GST %', 'number', REQ)]),
-    totals: true, handovers: [{ code: 'H05', to: 'ST', on: ['approve'] }], note: 'Locked PO v1 design for printing. PO approval waits on the delegation of powers (P7); until then a PO cannot be released to Store.' });
+    totals: true, print: 'po', handovers: [{ code: 'H05', to: 'ST', on: ['approve'] }], note: 'Printed exactly as the locked PO v1. Approved by the MD (P7); then it reaches Store (H05).' });
   add('PU-PAM', { label: 'PO amendment', sheet: 'PO_AMENDMENTS', title: 'po_ref', approval: 'P7', fields: [F('po_ref', 'Original PO', 'docref', req({ refs: ['PU-PO'] })), F('change', 'What changes', 'textarea', REQ), F('reason', 'Reason', 'textarea', REQ)] });
   add('PU-DEL', { label: 'Delivery tracking', sheet: 'DELIVERIES', title: 'po_ref', fields: [F('po_ref', 'PO number', 'docref', req({ refs: ['PU-PO'] })), F('grn_ref', 'GRN number'), F('status_note', 'Status')], fromHandover: 'H06' });
-  add('PU-VE', { label: 'Vendor evaluation', sheet: 'VENDOR_EVALUATIONS', waiting: 'P24', waitingNote: 'Vendor evaluation criteria', fields: [] });
+  var score = function (k, l) { return F(k, l + ' (1 poor - 5 excellent)', 'select', req({ options: ['1', '2', '3', '4', '5'] })); };
+  add('PU-VE', { label: 'Vendor evaluation', sheet: 'VENDOR_EVALUATIONS', title: 'vendor', fields: [   // P24: recommendation approved 20 Dec 2026
+    F('vendor', 'Vendor', 'ref', req({ ref: 'VEN' })), F('period', 'Period (e.g. 2026-27 Q3)', 'text', REQ), score('price', 'Price'), score('quality', 'Quality'), score('delivery', 'Delivery on time'),
+    score('documents', 'Documents and compliance (GST invoice, test certificates)'), score('service', 'Service and response'), F('remarks', 'Remarks', 'textarea')], scored: true });
 
   // ---------- 06 Operations ----------
   add('OP-WO', { label: 'Work order', sheet: 'WORK_ORDERS', title: 'description', fields: [
@@ -160,15 +201,17 @@ var MODULES = (function () {
   add('OP-DT', { label: 'Downtime', sheet: 'DOWNTIME', title: 'equipment', fields: [
     F('equipment', 'Equipment', 'text', REQ), F('area', 'Area', 'select', req({ options: AREAS })), F('from_time', 'From', 'datetime', REQ), F('to_time', 'To', 'datetime'), F('cause', 'Cause', 'textarea', REQ)] });
   add('OP-HO', { label: 'Shift handover', sheet: 'SHIFT_HANDOVERS', title: 'DOC_DATE', fields: [
-    F('from_manager', 'Handed over by', 'text', REQ), F('to_manager', 'Taken over by', 'text', REQ), F('notes', 'Handover notes', 'textarea', REQ)], note: 'One 12-hour shift. Shift times wait on P5.' });
+    F('from_manager', 'Handed over by', 'text', REQ), F('to_manager', 'Taken over by', 'text', REQ), F('notes', 'Handover notes', 'textarea', REQ)], note: 'One 12-hour shift, 08:00 to 20:00 (P5).' });
   add('OP-MR', { label: 'Material request', sheet: 'MATERIAL_REQUESTS', title: 'wo_ref', fields: [F('wo_ref', 'Work order', 'docref', req({ refs: ['OP-WO'] })), F('required_by', 'Required by', 'date')],
     lines: lines('MR_LINES', [F('item', 'Item (Store item number or description)', 'text', REQ), F('qty', 'Quantity', 'number', REQ)]), handovers: [{ code: 'H10', to: 'ST', on: ['submit'] }] });
 
   // ---------- 07 Safety ----------
   add('SF-PTW', { label: 'JTRWF permit register', sheet: 'JTRWF_PERMITS', title: 'jtrwf_permit_no', fields: [
-    F('jtrwf_permit_no', 'JTRWF permit number', 'text', REQ), F('scan_link', 'Scan of the permit (Drive link)'), F('wo_ref', 'Work order'), F('area', 'Area', 'select', req({ options: AREAS })),
-    F('valid_from', 'Valid from (as on the permit)', 'datetime', REQ), F('valid_to', 'Valid to (as on the permit)', 'datetime', REQ)],
-    note: 'Records permits issued by JTRWF. Permit types, approval levels and other fields wait on the JTRWF samples (P4).', handovers: [{ code: 'H12', to: 'OP', on: ['submit'] }] });
+    F('jtrwf_permit_no', 'JTRWF permit number', 'text', REQ), F('permit_type', 'Permit type, exactly as printed on the JTRWF permit', 'text', REQ), F('scan_link', 'Scan of the permit (Drive link)'),
+    F('wo_ref', 'Work order'), F('area', 'Area', 'select', req({ options: AREAS })),
+    F('valid_from', 'Valid from (as on the permit)', 'datetime', REQ), F('valid_to', 'Valid to (as on the permit)', 'datetime', REQ),
+    F('approvals', 'Approvals, exactly as signed on the permit (name and role, in order)', 'textarea', REQ)],
+    note: 'Records permits issued by JTRWF, copied exactly from the permit. BALSONS issues no permits and adds no types or levels (P4, 20 Dec 2026).', handovers: [{ code: 'H12', to: 'OP', on: ['submit'] }] });
   add('SF-JSA', { label: 'Job safety analysis', sheet: 'JSA', title: 'job', fields: [F('job', 'Job', 'text', REQ), F('wo_ref', 'Work order'), F('hazards', 'Hazards', 'textarea', REQ), F('controls', 'Controls', 'textarea', REQ)] });
   add('SF-TBT', { label: 'Toolbox talk', sheet: 'TOOLBOX_TALKS', title: 'topic', fields: [F('topic', 'Topic', 'text', REQ), F('area', 'Area', 'select', { options: AREAS }), F('conducted_by', 'Conducted by', 'text', REQ)],
     lines: lines('TOOLBOX_ATTENDANCE', [F('person', 'Person ID', 'text', REQ), F('name', 'Name')]) });
@@ -192,7 +235,8 @@ var MODULES = (function () {
 /** Gate's own copy of HR and Safety validity (filled by hand-overs H01 and H02); Gate never reads another portal's sheet. */
 var PORTAL_EXTRA = {
   GT: { PERSON_VALIDITY: ['PERSON_ID', 'NAME', 'KIND', 'HR_STATUS', 'HR_VALID_TO', 'SAFETY_TRAINING', 'SAFETY_VALID_TO', 'HR_REF', 'SAFETY_REF', 'UPDATED_AT'] },
-  PY: { ATTENDANCE_EVENTS: ['EVENT_ID', 'PERSON_ID', 'DIRECTION', 'TS', 'VISIT_REF', 'RECEIVED_AT'] }
+  PY: { ATTENDANCE_EVENTS: ['EVENT_ID', 'PERSON_ID', 'DIRECTION', 'TS', 'VISIT_REF', 'RECEIVED_AT'],
+        ATTENDANCE: ['KEY', 'PERSON_ID', 'DATE', 'FIRST_IN', 'LAST_OUT', 'STATUS', 'OT_HOURS', 'REASON', 'VERIFIED_BY', 'VERIFIED_AT'] }
 };
 var INBOX_COLUMNS = ['EVENT_ID', 'CODE', 'TYPE', 'FROM_PORTAL', 'SOURCE_REF', 'PAYLOAD', 'RECEIVED_AT', 'STATUS', 'RESULT_REF', 'REASON', 'DONE_BY', 'DONE_AT'];
 
@@ -220,8 +264,8 @@ var Modules = (function () {
   /** What the screens need: fields, labels, waiting decisions. */
   function describe(p) {
     return forPortal(p).map(function (m) {
-      return { key: m.key, label: m.label, idPrefix: CONFIG.COMPANY + '-' + ID_TYPES[m.idType].code, master: !!m.master, title: m.title || '', fields: m.fields, lines: m.lines ? m.lines.fields : null,
-        waiting: m.waiting || '', waitingNote: m.waitingNote || '', approval: m.approval || '', note: m.note || '', print: m.print || '', totals: !!m.totals, fromHandover: m.fromHandover || '', expiry: m.expiry || '',
+      return { key: m.key, label: m.label, idPrefix: m.ownId ? 'Existing ID' : CONFIG.COMPANY + '-' + ID_TYPES[m.idType].code, ownId: m.ownId || '', master: !!m.master, title: m.title || '', fields: m.fields, lines: m.lines ? m.lines.fields : null,
+        waiting: m.waiting || '', waitingNote: m.waitingNote || '', systemOnly: !!m.systemOnly, calcLines: !!m.calcLines, approval: m.approval || '', approvers: (APPROVAL_AUTHORITY[m.key] || {}).roles || [], scored: !!m.scored, note: m.note || '', print: m.print || '', totals: !!m.totals, fromHandover: m.fromHandover || '', expiry: m.expiry || '',
         handovers: (m.handovers || []).map(function (h) { return h.code + ' to ' + PORTAL_TITLE[h.to]; }) };
     });
   }

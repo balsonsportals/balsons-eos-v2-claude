@@ -70,5 +70,6 @@ test('ID registry matches R2: 8 portal prefixes, every code present once', () =>
   const e = makeEnv(), T = e.ctx.ID_TYPES, portals = new Set(Object.values(T).map(t => t.portal));
   assert.deepStrictEqual([...portals].sort(), ['AD', 'GT', 'HR', 'OP', 'PU', 'PY', 'SF', 'ST']);
   for (const k of ['USR', 'ROL', 'DEP', 'CFG', 'EMP', 'CON', 'LAB', 'ITM', 'VEN', 'GT-IN', 'GT-OUT', 'GT-NRG', 'HR-IDC', 'PY-RUN', 'PY-EXC', 'ST-INS', 'PU-VE', 'OP-HO', 'SF-CAPA', 'SF-PPE', 'AD-BKP']) assert.ok(T[k], k);
-  assert.strictEqual(Object.keys(T).length, 4 + 3 + 1 + 1 + 3 + 10 + 6 + 8 + 9 + 9 + 8 + 10);
+  assert.strictEqual(Object.keys(T).length, 4 + 3 + 1 + 1 + 3 + 10 + 6 + 8 + 10 + 9 + 8 + 10);   // ST has CHL since P29 (20 Dec 2026)
+  assert.ok(T['ST-CHL']);
 });

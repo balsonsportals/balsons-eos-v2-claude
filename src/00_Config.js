@@ -5,7 +5,7 @@
  */
 var CONFIG = {
   SYSTEM: 'BALSONS EOS V2',
-  VERSION: '2.3.0',                 // v2.<phase>.<build>
+  VERSION: '2.4.0',                 // v2.<phase>.<build>
   COMPANY: 'BHLS',                  // P19: brand prefix
   PROJECT_SITE: 'JTRWF',            // P27: separate field, never inside an ID
   PIN_LENGTH: 6,                    // P15: user ID + 6-digit PIN
@@ -19,12 +19,26 @@ var CONFIG = {
   EVENT_RETRY_MS: 3600000,
   PORTALS: ['AD', 'GT', 'HR', 'PY', 'ST', 'PU', 'OP', 'SF'],   // the 8 portal codes (document 06)
   MIN_REASON: 5,                    // Emergency Control: every action needs a written reason
-  SERIAL_MIN_WIDTH: 4               // BHLS-EMP-0001; continues past 9999 as 10000
+  SERIAL_MIN_WIDTH: 4,              // BHLS-EMP-0001; continues past 9999 as 10000
+  SHIFT: { start: '08:00', end: '20:00' }   // P5, approved 20 Dec 2026: one 12-hour shift, 8 am to 8 pm
 };
 
-/** Role names (Blueprint 2.1). PAYROLL_APPROVER exists but has no login until P2 is answered. */
+/**
+ * Who approves what (P7 and P2, owner's written decisions in chat, 20 Dec 2026):
+ *  - P7: "only MD i.e. Admin" approves purchase orders, PO amendments, stock adjustments, outward challans, cash advances and payroll adjustments.
+ *    This is management's written authority for Admin; without it Admin would hold no financial approval (document 07).
+ *  - P2: the Payroll Approver (Pramod Muley) approves payroll runs and releases payment batches.
+ * Maker-checker always holds: nobody approves a record they made or last changed.
+ */
+var APPROVAL_AUTHORITY = {
+  'PU-PO': { roles: ['ADMIN'], decision: 'P7' }, 'PU-PAM': { roles: ['ADMIN'], decision: 'P7' }, 'ST-ADJ': { roles: ['ADMIN'], decision: 'P7' },
+  'ST-CHL': { roles: ['ADMIN'], decision: 'P7' }, 'PY-ADV': { roles: ['ADMIN'], decision: 'P7' }, 'PY-ADJ': { roles: ['ADMIN'], decision: 'P7' },
+  'PY-RUN': { roles: ['PAYROLL_APPROVER'], decision: 'P2' }, 'PY-PAY': { roles: ['PAYROLL_APPROVER'], decision: 'P2' }
+};
+
+/** Role names (Blueprint 2.1). P2 answered 20 Dec 2026: the Payroll Approver is Pramod Muley; he approves payroll runs and releases payments. */
 var ROLES = ['ADMIN', 'GATE_MGR', 'HR_MGR', 'PAYROLL_MGR', 'STORE_MGR', 'PURCHASE_MGR', 'OPS_MGR', 'SAFETY_MGR', 'PAYROLL_APPROVER'];
-var ROLES_WAITING = { PAYROLL_APPROVER: 'P2' };   // cannot be given a login until identity and authority are confirmed
+var ROLES_WAITING = {};   // P2 answered 20 Dec 2026; a role listed here would have no login until its decision is answered
 
 /** Record states (Blueprint 2.1). */
 var STATES = ['DRAFT', 'VALID', 'PENDING_APPROVAL', 'APPROVED', 'NEEDS_FIX', 'BLOCKED', 'COMPLETED', 'CANCELLED', 'PENDING_RECOVERY'];
@@ -41,7 +55,7 @@ var ID_TYPES = (function () {
   docs('GT', ['IN', 'OUT', 'VIS', 'VEH', 'MIN', 'MOUT', 'RGP', 'NRG', 'TM', 'MUS']);
   docs('HR', ['DOC', 'LV', 'JN', 'SEP', 'IDC', 'TRN']);
   docs('PY', ['RUN', 'MS', 'DS', 'ADV', 'REC', 'ADJ', 'PAY', 'EXC']);
-  docs('ST', ['GRN', 'ISS', 'RET', 'TAL', 'TIS', 'TRN', 'ADJ', 'REC', 'INS']);
+  docs('ST', ['GRN', 'ISS', 'RET', 'TAL', 'TIS', 'TRN', 'ADJ', 'REC', 'INS', 'CHL']);   // CHL outward challan: P29, approved 20 Dec 2026
   docs('PU', ['IND', 'REQ', 'RFQ', 'QTN', 'CS', 'PO', 'PAM', 'DEL', 'VE']);
   docs('OP', ['WO', 'JC', 'MD', 'ED', 'PR', 'DT', 'HO', 'MR']);
   docs('SF', ['PTW', 'JSA', 'TBT', 'RA', 'INSP', 'INC', 'NM', 'CAPA', 'TRN', 'PPE']);

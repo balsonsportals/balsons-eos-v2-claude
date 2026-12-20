@@ -3,7 +3,7 @@ import { menuFor, portalTitle, pageTitle } from './lib/nav.js';
 import { Dashboard, Exceptions, Roles, Audit } from './pages1.jsx';
 import { Users, Handovers, Emergency } from './pages2.jsx';
 import { Page } from './ui.jsx';
-import { PortalWorkspace } from './pages3.jsx';
+import { PortalWorkspace, Approvals, Dossier } from './pages3.jsx';
 import { portalPages } from './lib/portal.js';
 import { friendly } from './lib/api.js';
 
@@ -77,6 +77,8 @@ export default function Shell({ api, token, user, idleMinutes, onSignOut, envLab
           {admin && page === 'handovers' ? <Handovers api={api} token={token} /> : null}
           {admin && page === 'emergency' ? <Emergency api={api} token={token} /> : null}
           {admin && page === 'audit' ? <Audit api={api} token={token} /> : null}
+          {admin && page === 'approvals' ? <Approvals api={api} token={token} user={user} /> : null}
+          {admin && page === 'dossier' ? <Dossier api={api} token={token} /> : null}
           {admin && inPortal ? <PortalWorkspace api={api} token={token} user={user} portal={portal} page={ppage} setPage={setPpage} inlineNav onMeta={setMeta} /> : null}
           {!admin && own ? <PortalWorkspace api={api} token={token} user={user} portal={own} page={page} setPage={setPage} /> : null}
           {!admin && !own ? <Page title="No portal" sub="This role has no portal login." /> : null}

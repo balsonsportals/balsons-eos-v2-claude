@@ -29,6 +29,7 @@ var MemoryStore = {
           if (tables[name].some(function (x) { return String(x[pk]) === String(r[pk]); })) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409);
           tables[name].push(r); return copy(r);
         },
+        insertMany: function (rows) { var self = this; return rows.map(function (r) { return self.insert(r); }); },
         update: function (k, patch) {
           var idx = -1; tables[name].forEach(function (x, i) { if (String(x[pk]) === String(k)) idx = i; });
           if (idx < 0) fail('NOT_FOUND', name + ' ' + k + ' not found', 404);
@@ -123,6 +124,15 @@ var SheetsStore = {
           if (rows().some(function (x) { return String(x[pk]) === String(r[pk]); })) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409);
           var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, 1, cols.length);
           SheetsStore._writeRow(rg, line(r)); written(); return r;
+        },
+        /** Many new rows in one write (imports). Keys must be new. */
+        insertMany: function (list) {
+          if (!list.length) return [];
+          var have = {}; rows().forEach(function (x) { have[String(x[pk])] = 1; });
+          var out = list.map(function (row) { var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; }); if (have[String(r[pk])]) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409); have[String(r[pk])] = 1; return r; });
+          var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, out.length, cols.length);
+          rg.setNumberFormat('@'); rg.setValues(out.map(function (r) { return line(r).map(function (v) { return (typeof v === 'string' && v.charAt(0) === '=') ? "'" + v : v; }); }));
+          written(); return out;
         },
         update: function (k, patch) {
           var hit = rows().filter(function (x) { return String(x[pk]) === String(k); })[0];

@@ -8,7 +8,7 @@
  * Every number comes from the central numbering service when the record is first saved.
  */
 var SENSITIVE_FIELDS = { address: 1, emergency_contact: 1, date_of_birth: 1, mobile: 1, driver_mobile: 1, id_last4: 1, amount: 1 };
-var COMPLETABLE = { 'GT-RGP': 'Returned', 'OP-WO': 'Work completed', 'OP-JC': 'Task completed', 'SF-CAPA': 'Closed with evidence' };
+var COMPLETABLE = { 'ST-CHL': 'Material back / closed', 'GT-RGP': 'Returned', 'OP-WO': 'Work completed', 'OP-JC': 'Task completed', 'SF-CAPA': 'Closed with evidence' };
 
 var Records = (function () {
   var U = function (k) { return String(k).toUpperCase(); };
@@ -55,7 +55,7 @@ var Records = (function () {
       case 'last4': v = v.toUpperCase(); if (!/^[A-Z0-9]{4}$/.test(v)) bad(f, 'enter only the last 4 characters'); break;
       case 'select': if (f.options.indexOf(v) < 0) bad(f, 'choose from the list'); break;
       case 'person': v = v.toUpperCase(); if (!/^BHLS-(EMP|LAB)-\d{4,}$/.test(v)) bad(f, 'enter a BHLS-EMP or BHLS-LAB number'); break;
-      case 'ref': case 'docref': v = v.toUpperCase(); break;
+      case 'ref': case 'docref': case 'itemOrTool': v = v.toUpperCase(); break;
     }
     return v;
   }
@@ -65,6 +65,9 @@ var Records = (function () {
     m.fields.forEach(function (f) {
       if (f.system) return;
       var v = clean(f, data[f.key]);
+      if (f.fixedNew && !current && v === '') v = f.fixedNew;
+      if (m.ownId === f.key && current) v = current[U(f.key)];                     // an existing ID never changes
+      if (strict && v !== '' && f.type === 'itemOrTool') { var it = byDocNo('ITM', v) || byDocNo('TOOL', v); if (!it || !live(it)) bad(f, v + ' is not a valid item or tool'); }
       if (f.fixed && !current) v = f.fixed;                                     // e.g. a new employee is ACTIVE; EXITED only through a Separation
       else if (f.fixed && current) v = current[U(f.key)] || f.fixed;
       if (strict && f.required && v === '') bad(f, 'required');
@@ -81,7 +84,7 @@ var Records = (function () {
       out[f.key] = v;
     });
     var ls = [];
-    if (m.lines) {
+    if (m.lines && !m.calcLines) {
       (Array.isArray(lines) ? lines : []).forEach(function (l, i) {
         if (!l || typeof l !== 'object') return;
         var o = {}, empty = true;
@@ -122,6 +125,8 @@ var Records = (function () {
   }
   function guardModule(ctx, m) {
     Modules.assertPortal(ctx.user, m.portal);
+    if (ctx.user.role === 'PAYROLL_APPROVER') fail('FORBIDDEN', 'The Payroll Approver approves and releases only', 403);
+    if (m.systemOnly) fail('SYSTEM_ONLY', m.label + ' is written by the system only', 409);
     if (m.waiting) fail('WAITING_DECISION', m.label + ' waits for management decision ' + m.waiting + ': ' + m.waitingNote, 409);
   }
 
@@ -133,7 +138,12 @@ var Records = (function () {
       var t = tbl(m), now = nowIso(), row;
       if (!d.uid) {
         var date = d.docDate && /^\d{4}-\d{2}-\d{2}$/.test(d.docDate) ? d.docDate : today();
-        row = { RECORD_UID: Ids.ulid(), DOC_NO: Numbering.issueLocked(m.idType), FY: fyOf(date), DOC_DATE: date, RECORD_STATE: 'PENDING_RECOVERY', REVISION_NO: '0', SOURCE: 'PORTAL',
+        var own = m.ownId ? String(v.data[m.ownId] || '').trim().toUpperCase() : '';
+        if (m.ownId) {
+          if (!own) fail('INVALID', 'The existing ID is required', 400, { field: m.ownId });
+          if (t.find(function (x) { return x.DOC_NO === own; }).length) fail('DUPLICATE_ID', own + ' already exists', 409);
+        }
+        row = { RECORD_UID: Ids.ulid(), DOC_NO: m.ownId ? own : Numbering.issueLocked(m.idType), FY: fyOf(date), DOC_DATE: date, RECORD_STATE: 'PENDING_RECOVERY', REVISION_NO: '0', SOURCE: 'PORTAL',
           IDEMPOTENCY_KEY: d.idemKey || '', ROW_VERSION: '1', CREATED_AT: now, CREATED_BY: ctx.user.uid, UPDATED_AT: now, UPDATED_BY: ctx.user.uid, SCHEMA_VERSION: String(MODULE_SCHEMA_VERSION),
           PROJECT_SITE: CONFIG.PROJECT_SITE, SOURCE_EVENT: d.sourceEvent ? String(d.sourceEvent) : '' };
         m.fields.forEach(function (f) { if (!f.system) row[U(f.key)] = v.data[f.key]; });
@@ -209,6 +219,45 @@ var Records = (function () {
     });
   }
 
+  /** Records the system writes itself (payslips, advance recoveries): VALID at once, audited, numbered like any other. */
+  function systemCreate(ctx, key, data, reason) {
+    var m = MODULES[key], now = nowIso(), date = today();
+    var row = { RECORD_UID: Ids.ulid(), DOC_NO: Numbering.issueLocked(m.idType), FY: fyOf(date), DOC_DATE: date, RECORD_STATE: 'VALID', REVISION_NO: '0', SOURCE: 'SYSTEM', ROW_VERSION: '1',
+      CREATED_AT: now, CREATED_BY: ctx.user.uid, UPDATED_AT: now, UPDATED_BY: ctx.user.uid, SCHEMA_VERSION: String(MODULE_SCHEMA_VERSION), PROJECT_SITE: CONFIG.PROJECT_SITE, STATE_REASON: reason || '' };
+    m.fields.forEach(function (f) { row[U(f.key)] = data[f.key] === undefined ? '' : String(data[f.key]); });
+    tbl(m).insert(row);
+    Audit.appendLocked({ actor: ctx.user.uid, role: ctx.user.role, action: 'rec.system', entity: m.key, entityId: row.DOC_NO, detail: { reason: reason || '' } });
+    return row;
+  }
+  /** Approve or send back (P7: the MD; P2: the Payroll Approver). The maker or last editor can never approve their own record. */
+  function decide(ctx, d, approve) {
+    var m = Modules.get(d.module), auth = APPROVAL_AUTHORITY[m.key];
+    if (!auth) fail('NO_APPROVAL', m.label + ' does not need approval', 409);
+    if (auth.roles.indexOf(ctx.user.role) < 0) fail('FORBIDDEN', 'Only ' + auth.roles.join(' or ') + ' can decide ' + m.label.toLowerCase() + ' (' + auth.decision + ')', 403);
+    var reason = String(d.reason || '').trim();
+    if (!approve && reason.length < CONFIG.MIN_REASON) fail('REASON_REQUIRED', 'Say what must be fixed (at least ' + CONFIG.MIN_REASON + ' characters)', 400);
+    return Platform.withLock(function () {
+      var t = tbl(m), cur = t.get(d.uid); if (!cur) fail('NOT_FOUND', 'No such record', 404);
+      if (Number(cur.ROW_VERSION) !== Number(d.rowVersion)) fail('VERSION_CONFLICT', 'Someone changed this record. Reload it and try again.', 409);
+      if (cur.RECORD_STATE !== 'PENDING_APPROVAL') fail('BAD_TRANSITION', 'Only a record waiting for approval can be decided', 409);
+      if (cur.CREATED_BY === ctx.user.uid || cur.UPDATED_BY === ctx.user.uid) fail('MAKER_CHECKER', 'You made or submitted this record, so you cannot approve it', 403);
+      if (approve) Portals.beforeApprove(ctx, m, cur);
+      var p = { RECORD_STATE: approve ? 'APPROVED' : 'NEEDS_FIX', STATE_REASON: approve ? ('Approved by ' + ctx.user.uid + ' (' + auth.decision + ')' + (reason ? ': ' + reason.slice(0, 200) : '')) : ('Sent back by ' + ctx.user.uid + ': ' + reason.slice(0, 250)),
+        UPDATED_AT: nowIso(), UPDATED_BY: ctx.user.uid, ROW_VERSION: String(Number(cur.ROW_VERSION) + 1) };
+      var out = t.update(cur.RECORD_UID, p);
+      Audit.appendLocked({ actor: ctx.user.uid, role: ctx.user.role, action: approve ? 'rec.approve' : 'rec.sendBack', entity: m.key, entityId: cur.DOC_NO, detail: { authority: auth.decision, reason: reason.slice(0, 300) } });
+      if (approve) Portals.afterChange(ctx, m, out, 'approve');
+      return view(m, out, true);
+    });
+  }
+  function approvalsWaiting(ctx) {
+    var out = [];
+    Object.keys(APPROVAL_AUTHORITY).forEach(function (k) {
+      var a = APPROVAL_AUTHORITY[k], m = MODULES[k]; if (!m || a.roles.indexOf(ctx.user.role) < 0) return;
+      tbl(m).find(function (r) { return r.RECORD_STATE === 'PENDING_APPROVAL'; }).forEach(function (r) { var v = view(m, r, false); v.label = m.label; v.portal = m.portal; v.mine = r.CREATED_BY === ctx.user.uid || r.UPDATED_BY === ctx.user.uid; out.push(v); });
+    });
+    return out.sort(function (a, b) { return a.updatedAt < b.updatedAt ? -1 : 1; });
+  }
   function list(ctx, d) {
     var m = Modules.get(d.module); Modules.assertPortal(ctx.user, m.portal);
     if (m.waiting) return [];
@@ -226,5 +275,5 @@ var Records = (function () {
     o.extra = Portals.extra(m, r);
     return o;
   }
-  return { save: save, submit: submit, cancel: cancel, complete: complete, list: list, get: get, view: view, linesOf: linesOf, byDocNo: byDocNo, live: live, today: today, nowIso: nowIso, tbl: tbl };
+  return { systemCreate: systemCreate, save: save, submit: submit, cancel: cancel, complete: complete, decide: decide, approvalsWaiting: approvalsWaiting, list: list, get: get, view: view, linesOf: linesOf, byDocNo: byDocNo, live: live, today: today, nowIso: nowIso, tbl: tbl };
 })();

@@ -5,6 +5,8 @@ export function menuFor(user) {
     { id: 'exceptions', label: 'Risk & Exception Centre' },
     { id: 'users', label: 'Users and PINs' },
     { id: 'roles', label: 'Roles and permissions' },
+    { id: 'approvals', label: 'Approvals' },
+    { id: 'dossier', label: '360 dossier' },
     { id: 'handovers', label: 'Events and handovers' },
     { id: 'emergency', label: 'Emergency Control' },
     { id: 'audit', label: 'Audit history' }

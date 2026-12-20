@@ -39,7 +39,7 @@ test('session store keeps the token only in the given tab storage and clears it'
   assert.ok(isIdle(0, 30, 30 * 60000)); assert.ok(!isIdle(0, 30, 29 * 60000));
 });
 test('Admin menu has only the approved Admin screens; other roles get the dashboard only until their portal is approved', () => {
-  assert.deepStrictEqual(menuFor({ role: 'ADMIN' }).map(m => m.id), ['dashboard', 'exceptions', 'users', 'roles', 'handovers', 'emergency', 'audit']);
+  assert.deepStrictEqual(menuFor({ role: 'ADMIN' }).map(m => m.id), ['dashboard', 'exceptions', 'users', 'roles', 'approvals', 'dossier', 'handovers', 'emergency', 'audit']);
   assert.deepStrictEqual(menuFor({ role: 'GATE_MGR' }).map(m => m.id), ['dashboard']); assert.strictEqual(portalTitle({ role: 'ADMIN' }), 'Admin / Master Control');
 });
 test('dates are shown day-month-year in Indian time; money-free formatting helpers', async () => {
@@ -50,10 +50,19 @@ test('dates are shown day-month-year in Indian time; money-free formatting helpe
 test('portal menu: dashboard, inbox, special pages, every record type (waiting ones marked), expiry and trace', async () => {
   const { portalPages, prefillFromInbox, dmy } = await import('../src/lib/portal.js');
   const pages = portalPages({ portal: 'GT', modules: [{ key: 'GT-IN', label: 'Person entry', waiting: '' }, { key: 'GT-MOUT', label: 'Material outward', waiting: 'P29' }] });
-  assert.deepStrictEqual(pages.map(p => p.id), ['dash', 'inbox', 'muster', 'clearance', 'mod:GT-IN', 'mod:GT-MOUT', 'expiry', 'trace']);
+  assert.deepStrictEqual(pages.map(p => p.id), ['dash', 'inbox', 'muster', 'clearance', 'mod:GT-IN', 'mod:GT-MOUT', 'dossier', 'expiry', 'trace']);
   assert.strictEqual(pages.find(p => p.id === 'mod:GT-MOUT').waiting, 'P29');
   const pf = prefillFromInbox({ code: 'H03', sourceRef: 'BHLS-GT-MIN-0001', payload: { gateRef: 'BHLS-GT-MIN-0001', party: 'Steel Co', lines: [{ description: 'Shackle', qty: '10', unit: 'nos' }] } });
   assert.strictEqual(pf.data.gate_ref, 'BHLS-GT-MIN-0001'); assert.strictEqual(pf.lines[0].qty_received, '10'); assert.strictEqual(pf.lines[0].item, '', 'the Store picks the item; nothing is guessed');
   assert.strictEqual(prefillFromInbox({ code: 'H01', payload: {} }), null);
   assert.strictEqual(dmy('2026-12-20'), '20-12-2026'); assert.strictEqual(dmy('2026-12-20T06:25:00.000Z'), '20-12-2026 11:55'); assert.strictEqual(dmy('2026-12-20T09:30'), '20-12-2026 09:30');
+});
+
+test('amount in words, Indian system, as on the locked PO and payslips', async () => {
+  const { inWords, inr } = await import('../src/lib/words.js');
+  assert.strictEqual(inWords(61006), 'Rupees Sixty One Thousand Six Only');
+  assert.strictEqual(inWords(18527), 'Rupees Eighteen Thousand Five Hundred Twenty Seven Only');
+  assert.strictEqual(inWords(16375), 'Rupees Sixteen Thousand Three Hundred Seventy Five Only');
+  assert.strictEqual(inWords(1234567.5), 'Rupees Twelve Lakh Thirty Four Thousand Five Hundred Sixty Seven and Fifty Paise Only');
+  assert.strictEqual(inr(61006), '61,006.00');
 });
