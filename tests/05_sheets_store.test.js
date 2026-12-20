@@ -66,3 +66,22 @@ test('an existing sheet with the older, shorter header is extended on the right;
   const old = store.table('EVENTS').get('01OLD'); assert.strictEqual(old.status, 'PENDING'); assert.strictEqual(old.toPortal, '');
   ev.cells[0][2] = 'changed'; assert.strictEqual(code(() => e.ctx.SheetsStore.ensureSheets(ss)), 'SCHEMA_DRIFT');
 });
+
+test('portal records on the Sheets store (strict fake Google): employee, clearance, entry, stock and its read cache stay correct', () => {
+  const e = makeEnv(); e.ctx.SpreadsheetApp = { newRichTextValue: richTextApp.newRichTextValue };
+  const books = {};
+  e.ctx.__TEST_PLATFORM__.portalStore = (p) => books[p] || (books[p] = (() => { const sc = e.ctx.Modules.schemas(p); const ss = makeFakeSpreadsheet(); e.ctx.SheetsStore.ensureSheets(ss, sc.schemas); return e.ctx.SheetsStore._wrap(ss, sc.schemas, sc.pks); })());
+  const ctx = { user: { id: 'x', uid: 'BHLS-USR-0001', role: 'ADMIN' } };
+  const R = e.ctx.Records, mk = (module, data, lines) => { const d = R.save(ctx, { module, data, lines }); return JSON.parse(JSON.stringify(R.submit(ctx, { module, uid: d.uid, rowVersion: d.rowVersion }))); };
+  const emp = mk('EMP', { full_name: '=Ravi', date_of_joining: '2026-12-01', category: 'MONTHLY_EMPLOYEE', department: 'Ops', designation: 'Rigger', mobile: '0987654321' });
+  assert.strictEqual(emp.data.full_name, '=Ravi'); assert.strictEqual(emp.data.mobile, '0987654321'); assert.strictEqual(emp.data.date_of_joining, '2026-12-01');
+  assert.strictEqual(mk('GT-IN', { person: emp.docNo }).state, 'BLOCKED');
+  mk('SF-TRN', { person: emp.docNo, training: 'Induction', gate_clearance: true, valid_to: '2099-12-31' });
+  assert.strictEqual(mk('GT-IN', { person: emp.docNo }).state, 'VALID');
+  const it = mk('ITM', { name: 'Shackle', category: 'LF Lifting Equipment', unit: 'nos' });
+  mk('ST-GRN', { gate_ref: 'BHLS-GT-MIN-0001', party: 'X' }, [{ item: it.docNo, qty_received: '5', qty_accepted: '5' }]);
+  mk('ST-ISS', { issued_to: emp.docNo }, [{ item: it.docNo, qty: '3' }]);
+  assert.strictEqual(e.ctx.Portals.Store.stock()[0].available, 2);
+  const d = R.save(ctx, { module: 'ST-ISS', data: { issued_to: emp.docNo }, lines: [{ item: it.docNo, qty: '3' }] });
+  assert.throws(() => R.submit(ctx, { module: 'ST-ISS', uid: d.uid, rowVersion: d.rowVersion }), /only 2 available/);
+});

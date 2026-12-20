@@ -20,8 +20,10 @@ function makeEnv(opts) {
     sendMail: (to, s, b) => mail.push({ to, s, b }),
     store: () => override || base,
     useStore: (s) => { override = s; },
-    resetStoreCache: () => {}
+    resetStoreCache: () => {},
+    portalStore: (p) => pstores[p] || (pstores[p] = (() => { const sc = ctx.Modules.schemas(p); return ctx.MemoryStore.create(sc.schemas, sc.pks); })())
   };
+  const pstores = {};
   const dir = path.join(__dirname, '..', 'src');
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort();
   const code = files.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n');
@@ -34,6 +36,7 @@ function makeEnv(opts) {
     advance: (ms) => { clock.t += ms; },
     lockCount: () => lockCount,
     run: (src) => vm.runInContext(src, ctx),
+    pstores,
     call: (action, data, token, idemKey) => JSON.parse(JSON.stringify(ctx.Api.handle({ action, data, token, idemKey })))
   };
 }

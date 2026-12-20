@@ -11,11 +11,12 @@ var NUMBER_COLUMNS = { failCount: 1, pinIter: 1, rowVersion: 1, seq: 1, lastSeri
 var BOOL_COLUMNS = { mustChangePin: 1 };
 
 var MemoryStore = {
-  create: function () {
+  create: function (schemas, pks) {
+    schemas = schemas || SCHEMAS; pks = pks || PRIMARY_KEYS;
     var tables = {};
-    Object.keys(SCHEMAS).forEach(function (n) { tables[n] = []; });
+    Object.keys(schemas).forEach(function (n) { tables[n] = []; });
     function api(name) {
-      var pk = PRIMARY_KEYS[name], cols = SCHEMAS[name];
+      var pk = pks[name], cols = schemas[name];
       function clean(r) { var o = {}; cols.forEach(function (c) { o[c] = r[c] === undefined ? '' : r[c]; }); return o; }
       function copy(r) { return JSON.parse(JSON.stringify(r)); }
       return {
@@ -38,21 +39,23 @@ var MemoryStore = {
       };
     }
     var cache = {};
-    return { table: function (n) { if (!SCHEMAS[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, _raw: tables, kind: 'memory' };
+    return { table: function (n) { if (!schemas[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, has: function (n) { return !!schemas[n]; }, _raw: tables, kind: 'memory' };
   }
 };
 
 var SheetsStore = {
+  gen: 0,
   /** Open (or prepare) the workbook: every schema sheet gets its header row; headers of existing sheets are verified. */
-  open: function (spreadsheetId) {
+  open: function (spreadsheetId, schemas, pks) {
     var ss = SpreadsheetApp.openById(spreadsheetId);
-    var store = SheetsStore._wrap(ss);
+    var store = SheetsStore._wrap(ss, schemas, pks);
     return store;
   },
-  ensureSheets: function (ss) {
-    Object.keys(SCHEMAS).forEach(function (n) {
+  ensureSheets: function (ss, schemas) {
+    schemas = schemas || SCHEMAS;
+    Object.keys(schemas).forEach(function (n) {
       var sh = ss.getSheetByName(n) || ss.insertSheet(n);
-      var cols = SCHEMAS[n];
+      var cols = schemas[n];
       if (sh.getMaxColumns && sh.getMaxColumns() < cols.length) sh.insertColumnsAfter(sh.getMaxColumns(), cols.length - sh.getMaxColumns());
       var head = sh.getRange(1, 1, 1, cols.length).getValues()[0];
       if (head.join('|') !== cols.join('|')) {
@@ -91,17 +94,23 @@ var SheetsStore = {
     if (BOOL_COLUMNS[col]) return v === true || String(v).toLowerCase() === 'true';
     return v === null || v === undefined ? '' : String(v);
   },
-  _wrap: function (ss) {
+  _wrap: function (ss, schemas, pks) {
+    schemas = schemas || SCHEMAS; pks = pks || PRIMARY_KEYS;
     var cache = {};
     function api(name) {
-      var cols = SCHEMAS[name], pk = PRIMARY_KEYS[name], pkIdx = cols.indexOf(pk);
+      var cols = schemas[name], pk = pks[name], pkIdx = cols.indexOf(pk);
       var sh = ss.getSheetByName(name); if (!sh) fail('NO_SHEET', name, 500);
+      // Read cache: valid only inside one lock period and until this table is written (SheetsStore.gen changes on every lock and write).
+      var memo = null, memoGen = -1;
       function rows() {
-        var n = sh.getLastRow(); if (n < 2) return [];
-        return sh.getRange(2, 1, n - 1, cols.length).getValues().map(function (vals, i) {
+        if (memo && memoGen === SheetsStore.gen) return memo.map(function (o) { return Object.assign({}, o); });
+        var n = sh.getLastRow(), out = n < 2 ? [] : sh.getRange(2, 1, n - 1, cols.length).getValues().map(function (vals, i) {
           var o = { _row: i + 2 }; cols.forEach(function (c, j) { o[c] = SheetsStore._dec(c, vals[j]); }); return o;
         });
+        memo = out; memoGen = SheetsStore.gen;
+        return out.map(function (o) { return Object.assign({}, o); });
       }
+      function written() { memo = null; SheetsStore.gen++; }
       function strip(o) { var r = {}; cols.forEach(function (c) { r[c] = o[c]; }); return r; }
       function line(r) { return cols.map(function (c) { return SheetsStore._enc(c, r[c]); }); }
       return {
@@ -113,18 +122,18 @@ var SheetsStore = {
           var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; });
           if (rows().some(function (x) { return String(x[pk]) === String(r[pk]); })) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409);
           var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, 1, cols.length);
-          SheetsStore._writeRow(rg, line(r)); return r;
+          SheetsStore._writeRow(rg, line(r)); written(); return r;
         },
         update: function (k, patch) {
           var hit = rows().filter(function (x) { return String(x[pk]) === String(k); })[0];
           if (!hit) fail('NOT_FOUND', name + ' ' + k + ' not found', 404);
           if (patch[pk] !== undefined && String(patch[pk]) !== String(k)) fail('KEY_IMMUTABLE', 'Primary key cannot change', 400);
           Object.keys(patch).forEach(function (c) { if (cols.indexOf(c) < 0) fail('BAD_COLUMN', name + '.' + c, 400); hit[c] = patch[c]; });
-          var ur = sh.getRange(hit._row, 1, 1, cols.length); SheetsStore._writeRow(ur, line(hit));
+          var ur = sh.getRange(hit._row, 1, 1, cols.length); SheetsStore._writeRow(ur, line(hit)); written();
           return strip(hit);
         }
       };
     }
-    return { table: function (n) { if (!SCHEMAS[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, kind: 'sheets', spreadsheet: ss };
+    return { table: function (n) { if (!schemas[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, has: function (n) { return !!schemas[n]; }, kind: 'sheets', spreadsheet: ss };
   }
 };

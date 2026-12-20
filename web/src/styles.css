@@ -60,3 +60,25 @@ nav { padding: 14px 10px; flex: 1; } .nav { display: block; width: 100%; text-al
 .steps{margin:6px 0 0;padding-left:20px}.steps li{margin:4px 0}
 .cards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}
 .page .two{margin-top:4px}
+/* ---- Phases 3-8: portal screens ---- */
+.nav-group{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin:14px 14px 4px}
+.nav.wait{opacity:.7}.lock{font-size:11px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:12px 22px 0}.chip{border:1px solid #c9d8dd;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}.chip.on{background:#0a8fab;color:#fff;border-color:#0a8fab}.chip.wait{color:#8a5a00}
+.card.click{cursor:pointer}.card.click:hover{border-color:#0a8fab}
+.cnt{margin-right:10px;white-space:nowrap}
+.waitbox{border-color:#e0a030;background:#fff8ea}
+.text.area{height:auto;min-height:70px;padding:10px 12px}
+.field.wide{grid-column:1/-1}.req{color:#b42318}
+.table.lines .text{height:38px;font-size:14px;min-width:110px}
+.btn.sm{height:36px;padding:0 12px;font-size:13px}
+.state-line{display:flex;gap:10px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+.dl{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:6px 14px;margin:0}.dl dt{color:#5b7580;font-size:13px}.dl dd{margin:0}.dl.small{font-size:13px}
+.totals{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.print-wrap{padding:22px}.idcards{display:flex;gap:20px;flex-wrap:wrap}
+.idcard{width:54mm;height:85.6mm;border:1px solid #9db4bb;border-radius:3mm;padding:3mm;display:flex;flex-direction:column;align-items:center;gap:1.5mm;background:#fff;font-size:9pt;text-align:center;overflow:hidden}
+.idcard .id-top img{height:9mm}.id-photo{width:24mm;height:30mm;border:1px dashed #9db4bb;display:flex;align-items:center;justify-content:center;color:#9db4bb}
+.id-name{font-weight:700;font-size:10pt}.id-no{font-family:monospace}.id-back-title{font-weight:700;margin-top:6mm}
+.slip{max-width:190mm;background:#fff;padding:8mm;border:1px solid #ccd}.slip-head{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}.slip-head img{height:12mm}
+.sign{display:flex;justify-content:space-between;margin-top:18mm}.sign span{border-top:1px solid #333;padding-top:2mm;width:40%;text-align:center}
+@media print{.side,.top,.banners,.foot,.no-print,.chips{display:none!important}.shell,.main{display:block}.print-wrap{padding:0}.idcard{break-inside:avoid}}
+@media(max-width:800px){.side{position:fixed;z-index:20;left:-260px;top:0;bottom:0;transition:left .2s}.side.open{left:0}.burger{display:block}.dl{grid-template-columns:1fr}}

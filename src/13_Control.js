@@ -22,6 +22,14 @@ var Control = (function () {
     if (seg === 'admin') return 'AD';
     var up = seg.toUpperCase(); return CONFIG.PORTALS.indexOf(up) >= 0 ? up : '';
   }
+  /** The portal a generic portal action works in: from data.module or data.portal (store.* and gate.* name it themselves). */
+  function dataPortal(action, data) {
+    var seg = String(action).split('.')[0];
+    if (seg === 'store') return 'ST'; if (seg === 'gate') return 'GT'; if (seg === 'py') return 'PY';
+    if (!data) return '';
+    if (data.module && typeof MODULES !== 'undefined' && MODULES[data.module]) return MODULES[data.module].portal;
+    return CONFIG.PORTALS.indexOf(data.portal) >= 0 ? data.portal : '';
+  }
   function exempt(action) { return /^(auth|control|system)\./.test(action); }   // sign-in/out, Emergency Control itself and health can never be paused
   function pausable(action) { var d = ACTIONS[action]; return !!d && !!d.write && !exempt(action); }
   function activeAdminsNotPaused(exceptUid) {
@@ -57,15 +65,15 @@ var Control = (function () {
     });
   }
   /** Called by the API for every authenticated call, before the role check (check chain step 3). Refusals are audited. */
-  function assertNotPaused(user, action) {
+  function assertNotPaused(user, action, data) {
     var pauses = active(); if (!pauses.length) return;
-    var def = ACTIONS[action] || {}, hit = null;
+    var def = ACTIONS[action] || {}, hit = null, dp = dataPortal(action, data);
     pauses.forEach(function (x) {
       if (hit) return;
       if (x.pauseType === 'USER' && x.target === user.uid && action !== 'auth.logout') hit = x;
       else if (!exempt(action) && def.write) {
         if (x.pauseType === 'ACTION' && x.target === action) hit = x;
-        if (x.pauseType === 'PORTAL' && x.target === portalOf(action)) hit = x;
+        if (x.pauseType === 'PORTAL' && (x.target === portalOf(action) || x.target === dp)) hit = x;
       }
     });
     if (!hit) return;

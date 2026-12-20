@@ -33,6 +33,26 @@ var ACTIONS = {
   'admin.exceptions.list': { perm: 'admin.exceptions.list', run: function (ctx, d) { return AdminViews.exceptions(d); } },
   'admin.roles.view':     { perm: 'admin.roles.view', run: function () { return AdminViews.roles(); } },
   'admin.handovers.recent': { perm: 'admin.handovers.recent', run: function (ctx, d) { return AdminViews.recentEvents(d); } },
+  // ---- portals (Phases 3-8); every one checks that the portal is the user's own (Admin: all eight) ----
+  'portal.meta':     { perm: 'portal.read', run: function (ctx, d) { Modules.assertPortal(ctx.user, d.portal); return { portal: d.portal, title: PORTAL_TITLE[d.portal], no: PORTAL_NO[d.portal], modules: Modules.describe(d.portal) }; } },
+  'portal.mine':     { perm: 'portal.read', run: function (ctx) { return Modules.portalsFor(ctx.user).filter(function (p) { return p !== 'AD'; }).map(function (p) { return { portal: p, title: PORTAL_TITLE[p], no: PORTAL_NO[p] }; }); } },
+  'portal.summary':  { perm: 'portal.read', run: function (ctx, d) { return Portals.summary(ctx, d); } },
+  'portal.expiring': { perm: 'portal.read', run: function (ctx, d) { return Portals.expiring(ctx, d); } },
+  'portal.trace':    { perm: 'portal.read', run: function (ctx, d) { return Portals.trace(ctx, d); } },
+  'rec.list':        { perm: 'portal.read', run: function (ctx, d) { return Records.list(ctx, d); } },
+  'rec.get':         { perm: 'portal.read', run: function (ctx, d) { return Records.get(ctx, d); } },
+  'rec.save':        { perm: 'portal.write', idem: true, write: true, run: function (ctx, d) { return Records.save(ctx, d); } },
+  'rec.submit':      { perm: 'portal.write', write: true, run: function (ctx, d) { return Records.submit(ctx, d); } },
+  'rec.cancel':      { perm: 'portal.write', write: true, run: function (ctx, d) { return Records.cancel(ctx, d); } },
+  'rec.complete':    { perm: 'portal.write', write: true, run: function (ctx, d) { return Records.complete(ctx, d); } },
+  'inbox.list':      { perm: 'portal.read', run: function (ctx, d) { return Portals.inboxList(ctx, d); } },
+  'inbox.accept':    { perm: 'portal.write', write: true, run: function (ctx, d) { return Portals.inboxAccept(ctx, d); } },
+  'inbox.return':    { perm: 'portal.write', write: true, run: function (ctx, d) { return Portals.inboxReturn(ctx, d); } },
+  'gate.muster':     { perm: 'portal.read', run: function (ctx) { Modules.assertPortal(ctx.user, 'GT'); return Portals.Gate.muster(); } },
+  'gate.validity':   { perm: 'portal.read', run: function (ctx, d) { Modules.assertPortal(ctx.user, 'GT'); var p = String(d.person || '').trim().toUpperCase(); return { person: p, record: Portals.Gate.validity(p), problems: Portals.Gate.clearanceProblems(p), inside: !!Portals.Gate.openEntry(p) }; } },
+  'store.stock':     { perm: 'portal.read', run: function (ctx) { Modules.assertPortal(ctx.user, 'ST'); return Portals.Store.stock(); } },
+  'store.indentBelowMin': { perm: 'portal.write', write: true, run: function (ctx) { return Portals.indentBelowMin(ctx); } },
+  'py.attendance':   { perm: 'portal.read', run: function (ctx, d) { return Portals.attendance(ctx, d); } },
   'system.selftest':      { perm: 'system.selftest', run: function () { assertTestEnvironment(); return GoogleTests.run(); } }
 };
 
@@ -49,7 +69,7 @@ var Api = (function () {
       if (!def.public) {
         var r = Auth.resolve(req.token); ctx.user = r.user; ctx.session = r.session;
         if (ctx.user.mustChangePin && !def.allowWhileMustChange) fail('PIN_CHANGE_REQUIRED', 'Change your PIN first', 403);
-        Control.assertNotPaused(ctx.user, req.action);      // check chain step 3: Emergency Control pauses, read afresh on every call
+        Control.assertNotPaused(ctx.user, req.action, data);      // check chain step 3: Emergency Control pauses, read afresh on every call
         if (!Rbac.allowed(ctx.user.role, def.perm)) {
           Audit.append({ actor: ctx.user.uid, role: ctx.user.role, action: req.action, outcome: 'FORBIDDEN', detail: {} });
           fail('FORBIDDEN', 'Your role cannot do this', 403);

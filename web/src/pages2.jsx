@@ -162,7 +162,7 @@ function PauseForm({ roles, run }) {
   async function go(ev) {
     ev.preventDefault(); if (!ready) return;
     const t = type === 'USER' ? users.trim().toUpperCase() : target;
-    const ok = await run('control.pause.set', { pauseType: type, target: t, reason: reason.trim() }, () => 'Paused: ' + type.toLowerCase() + ' ' + t + '. Everyone sees a banner with your reason.');
+    const ok = await run('control.pause.set', { pauseType: type, target: t, reason: reason.trim(), confirm: true }, () => 'Paused: ' + type.toLowerCase() + ' ' + t + '. Everyone sees a banner with your reason.');
     if (ok) { setReason(''); setConfirm(false); setTarget(''); setUsers(''); }
   }
   return (
@@ -188,7 +188,7 @@ function LiftList({ list, run }) {
     <div key={p.id} className="row-item">
       <div><strong>{p.pauseType === 'PORTAL' ? 'Portal ' + p.target : p.pauseType === 'ACTION' ? 'Action ' + p.target : 'User ' + p.target}</strong><div className="muted sm">{p.reason} · {p.setBy} · {when(p.setAt)}</div></div>
       {open === p.id ? <div className="inline-form"><ReasonConfirm reason={reason} setReason={setReason} confirm={confirm} setConfirm={setConfirm} label="Lift this pause" />
-        <button className="btn primary" disabled={reason.trim().length < 5 || !confirm} onClick={async () => { if (await run('control.pause.lift', { id: p.id, reason: reason.trim() }, () => 'Pause lifted.')) { setOpen(''); setReason(''); setConfirm(false); } }}>Lift</button></div>
+        <button className="btn primary" disabled={reason.trim().length < 5 || !confirm} onClick={async () => { if (await run('control.pause.lift', { id: p.id, reason: reason.trim(), confirm: true }, () => 'Pause lifted.')) { setOpen(''); setReason(''); setConfirm(false); } }}>Lift</button></div>
         : <button className="btn ghost dark" onClick={() => { setOpen(p.id); setReason(''); setConfirm(false); }}>Lift pause</button>}
     </div>))}</div>;
 }
@@ -199,7 +199,7 @@ function SignOutAll({ run }) {
     <div className="panel"><h3>Sign everyone out</h3>
       <p className="muted sm">Ends every session now, including yours. Everyone must sign in again with their PIN.</p>
       <ReasonConfirm reason={reason} setReason={setReason} confirm={confirm} setConfirm={setConfirm} label="I want everyone signed out" />
-      <div className="form-actions"><button className="btn danger" disabled={reason.trim().length < 5 || !confirm} onClick={() => run('control.sessions.revokeAll', { reason: reason.trim() }, (r) => r.ended + ' session(s) ended.').then(ok => { if (ok) { setReason(''); setConfirm(false); } })}>Sign everyone out</button></div>
+      <div className="form-actions"><button className="btn danger" disabled={reason.trim().length < 5 || !confirm} onClick={() => run('control.sessions.revokeAll', { reason: reason.trim(), confirm: true }, (r) => r.ended + ' session(s) ended.').then(ok => { if (ok) { setReason(''); setConfirm(false); } })}>Sign everyone out</button></div>
     </div>
   );
 }
@@ -213,7 +213,7 @@ function BlockList({ list, run }) {
     <div key={e.id} className="row-item">
       <div><strong>{route(e)} · {e.sourceRef || e.type}</strong><div className="muted sm">{e.attempts} tries · {e.lastError || ''}</div></div>
       {open === e.id ? <div className="inline-form"><ReasonConfirm reason={reason} setReason={setReason} confirm={confirm} setConfirm={setConfirm} label="Stop retrying this hand-over" />
-        <button className="btn danger" disabled={reason.trim().length < 5 || !confirm} onClick={async () => { if (await run('control.event.block', { eventId: e.id, reason: reason.trim() }, () => 'Hand-over stopped. It can be released later.')) { setOpen(''); setReason(''); setConfirm(false); } }}>Stop it</button></div>
+        <button className="btn danger" disabled={reason.trim().length < 5 || !confirm} onClick={async () => { if (await run('control.event.block', { eventId: e.id, reason: reason.trim(), confirm: true }, () => 'Hand-over stopped. It can be released later.')) { setOpen(''); setReason(''); setConfirm(false); } }}>Stop it</button></div>
         : <button className="btn ghost dark" onClick={() => { setOpen(e.id); setReason(''); setConfirm(false); }}>Stop retrying</button>}
     </div>))}</div>;
 }

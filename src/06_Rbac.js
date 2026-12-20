@@ -12,6 +12,9 @@ var PERMISSIONS = {
   'control.event.block': ['ADMIN'], 'control.event.release': ['ADMIN'], 'control.recovery.list': ['ADMIN'], 'control.trace': ['ADMIN'],
   'control.banners': ['*'],            // every signed-in user sees the banner for pauses in force
   'admin.summary': ['ADMIN'], 'admin.exceptions.list': ['ADMIN'], 'admin.roles.view': ['ADMIN'], 'admin.handovers.recent': ['ADMIN'],
+  // portal actions: every role except the Payroll Approver (no login until P2); the action itself checks that the portal is the user's own
+  'portal.read': ['ADMIN', 'GATE_MGR', 'HR_MGR', 'PAYROLL_MGR', 'STORE_MGR', 'PURCHASE_MGR', 'OPS_MGR', 'SAFETY_MGR'],
+  'portal.write': ['ADMIN', 'GATE_MGR', 'HR_MGR', 'PAYROLL_MGR', 'STORE_MGR', 'PURCHASE_MGR', 'OPS_MGR', 'SAFETY_MGR'],
   'system.selftest': ['ADMIN']
 };
 var Rbac = (function () {

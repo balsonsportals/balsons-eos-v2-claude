@@ -47,3 +47,13 @@ test('dates are shown day-month-year in Indian time; money-free formatting helpe
   assert.strictEqual(when('2026-12-20T06:25:00.000Z'), '20-12-2026 11:55'); assert.strictEqual(when(''), '');
   assert.strictEqual(route({ fromPortal: 'GT', toPortal: 'ST' }), 'Gate to Store');
 });
+test('portal menu: dashboard, inbox, special pages, every record type (waiting ones marked), expiry and trace', async () => {
+  const { portalPages, prefillFromInbox, dmy } = await import('../src/lib/portal.js');
+  const pages = portalPages({ portal: 'GT', modules: [{ key: 'GT-IN', label: 'Person entry', waiting: '' }, { key: 'GT-MOUT', label: 'Material outward', waiting: 'P29' }] });
+  assert.deepStrictEqual(pages.map(p => p.id), ['dash', 'inbox', 'muster', 'clearance', 'mod:GT-IN', 'mod:GT-MOUT', 'expiry', 'trace']);
+  assert.strictEqual(pages.find(p => p.id === 'mod:GT-MOUT').waiting, 'P29');
+  const pf = prefillFromInbox({ code: 'H03', sourceRef: 'BHLS-GT-MIN-0001', payload: { gateRef: 'BHLS-GT-MIN-0001', party: 'Steel Co', lines: [{ description: 'Shackle', qty: '10', unit: 'nos' }] } });
+  assert.strictEqual(pf.data.gate_ref, 'BHLS-GT-MIN-0001'); assert.strictEqual(pf.lines[0].qty_received, '10'); assert.strictEqual(pf.lines[0].item, '', 'the Store picks the item; nothing is guessed');
+  assert.strictEqual(prefillFromInbox({ code: 'H01', payload: {} }), null);
+  assert.strictEqual(dmy('2026-12-20'), '20-12-2026'); assert.strictEqual(dmy('2026-12-20T06:25:00.000Z'), '20-12-2026 11:55'); assert.strictEqual(dmy('2026-12-20T09:30'), '20-12-2026 09:30');
+});

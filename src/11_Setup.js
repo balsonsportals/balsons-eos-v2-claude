@@ -15,6 +15,18 @@ var Setup = (function () {
     var ss = SpreadsheetApp.create('BALSONS EOS V2 TEST - 00 Admin');
     SheetsStore.ensureSheets(ss); Platform.setProp('ADMIN_SPREADSHEET_ID', ss.getId()); Platform.resetStoreCache(); return ss.getId();
   }
+  /** One workbook per department portal (document 05). Created once; after an upgrade new sheets and columns are added, data is never touched. */
+  function ensurePortalWorkbooks() {
+    var made = [];
+    CONFIG.PORTALS.forEach(function (p) {
+      if (p === 'AD') return;
+      var sc = Modules.schemas(p), id = Platform.prop('WB_' + p), ss = null;
+      if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { fail('WORKBOOK_MISSING', 'The ' + PORTAL_TITLE[p] + ' TEST workbook can no longer be opened', 500); } }
+      else { ss = SpreadsheetApp.create('BALSONS EOS V2 TEST - ' + PORTAL_NO[p] + ' ' + PORTAL_TITLE[p]); Platform.setProp('WB_' + p, ss.getId()); made.push(p); }
+      SheetsStore.ensureSheets(ss, sc.schemas);
+    });
+    Platform.resetStoreCache(); return made;
+  }
   function ensurePepper() { if (!Platform.prop('PIN_PEPPER')) Platform.setProp('PIN_PEPPER', Util.hex(Platform.randomBytes(32))); }
   function ensureFirstAdmin() {
     var users = Platform.store().table('USERS');
@@ -45,16 +57,16 @@ var Setup = (function () {
     return Platform.withLock(function () {
       Platform.setProp('ENV', 'TEST');
       var fresh = !Platform.prop('ADMIN_SPREADSHEET_ID');
-      ensureWorkbook(); ensurePepper();
+      ensureWorkbook(); var portals = ensurePortalWorkbooks(); ensurePepper();
       var admin = ensureFirstAdmin(); installTriggers(); var st = scheduleSelfTestIfNeeded();
-      return { workbookCreated: fresh, firstAdminCreated: admin, selfTestScheduled: st, version: CONFIG.VERSION };
+      return { workbookCreated: fresh, portalWorkbooksCreated: portals, firstAdminCreated: admin, selfTestScheduled: st, version: CONFIG.VERSION };
     });
   }
   return { bootstrap: bootstrap };
 })();
 
 // ---- time-driven jobs (installed by Setup) ----
-function eventWorkerJob() { assertTestEnvironment(); Events.deliver({}, 50); }
+function eventWorkerJob() { assertTestEnvironment(); Platform.withLock(function () { Portals.flush(); }); }
 function reconciliationJob() { assertTestEnvironment(); Recon.run(); }
 // D2 timing check: how long PIN hashing really takes inside Google (pure script, so it is slow). Measured on 20000 rounds (about 0.25 s) and scaled.
 function measurePinTiming() {
@@ -74,10 +86,14 @@ function selfTestJob() {
 }
 function backupJob() {     // nightly copy of the TEST workbook; copies older than the retention period are moved to the Drive bin
   assertTestEnvironment();
-  var id = Platform.prop('ADMIN_SPREADSHEET_ID'), it = DriveApp.getFoldersByName('BALSONS EOS V2 TEST Backups');
+  var it = DriveApp.getFoldersByName('BALSONS EOS V2 TEST Backups');
   var folder = it.hasNext() ? it.next() : DriveApp.createFolder('BALSONS EOS V2 TEST Backups');
-  var stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd'), name = '00 Admin backup ' + stamp;
-  var exists = folder.getFilesByName(name); if (!exists.hasNext()) DriveApp.getFileById(id).makeCopy(name, folder);
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd'), name = 'backup ' + stamp;
+  CONFIG.PORTALS.forEach(function (p) {             // every workspace: 00 Admin and the seven portal workbooks
+    var id = Platform.prop(p === 'AD' ? 'ADMIN_SPREADSHEET_ID' : 'WB_' + p); if (!id) return;
+    var n = PORTAL_NO[p] + ' ' + PORTAL_TITLE[p] + ' ' + name, exists = folder.getFilesByName(n);
+    if (!exists.hasNext()) DriveApp.getFileById(id).makeCopy(n, folder);
+  });
   var cutoff = Date.now() - CONFIG.BACKUP_KEEP_DAYS * 86400000, files = folder.getFiles();
   while (files.hasNext()) { var f = files.next(); if (f.getDateCreated().getTime() < cutoff) f.setTrashed(true); }
   Audit.append({ actor: 'SYSTEM', action: 'backup.run', entity: 'SYSTEM', detail: { name: name } });

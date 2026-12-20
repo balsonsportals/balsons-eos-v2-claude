@@ -1,6 +1,7 @@
 'use strict';
 // A fake Google Sheets that behaves like the worst case: it converts numbers, dates, booleans and formulas
 // unless a column is formatted as plain text ('@'). Used to test SheetsStore without Google.
+makeFakeSpreadsheet.n = 0;
 function makeFakeSpreadsheet(opts) {
   opts = opts || {};
   const sheets = [];
@@ -33,13 +34,14 @@ function makeFakeSpreadsheet(opts) {
     sh.api = api; return sh;
   }
   const ss = {
-    getId: () => 'fake-ss',
+    getId: () => ss._id,
     getSheetByName: (n) => { const s = sheets.filter(x => x.name === n)[0]; return s ? s.api : null; },
     insertSheet: (n) => { const s = makeSheet(n); sheets.push(s); return s.api; },
     getSheets: () => sheets.map(s => s.api),
     deleteSheet: (a) => { const i = sheets.findIndex(s => s.api === a); if (i >= 0) sheets.splice(i, 1); },
     _sheets: sheets
   };
+  ss._id = opts.id || ('fake-ss-' + (++makeFakeSpreadsheet.n));
   return ss;
 }
 const richTextApp = { newRichTextValue: () => { let t = ''; const b = { setText: (x) => { t = x; return b; }, build: () => ({ _text: t }) }; return b; } };

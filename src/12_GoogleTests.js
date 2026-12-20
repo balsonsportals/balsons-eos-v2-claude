@@ -51,6 +51,14 @@ var GoogleTests = (function () {
         Control.liftPause(ctx, { id: p.id, reason: 'self-test lift', confirm: true });
         Control.assertNotPaused({ uid: admin.uid, role: 'ADMIN' }, 'admin.user.create');
       });
+      t('portals: employee reaches the Gate; entry is blocked until Safety clearance arrives', function () {
+        var ctx = { user: { id: admin.id, uid: admin.uid, role: 'ADMIN' } };
+        var e = Records.save(ctx, { module: 'EMP', data: { full_name: 'Self Test', date_of_joining: '2026-12-01', category: 'MONTHLY_EMPLOYEE', department: 'Test', designation: 'Test' } });
+        e = Records.submit(ctx, { module: 'EMP', uid: e.uid, rowVersion: e.rowVersion }); eq(e.state, 'VALID');
+        var g = Records.save(ctx, { module: 'GT-IN', data: { person: e.docNo } }); g = Records.submit(ctx, { module: 'GT-IN', uid: g.uid, rowVersion: g.rowVersion }); eq(g.state, 'BLOCKED');
+        var s = Records.save(ctx, { module: 'SF-TRN', data: { person: e.docNo, training: 'Induction', gate_clearance: true, valid_to: '2099-12-31' } }); Records.submit(ctx, { module: 'SF-TRN', uid: s.uid, rowVersion: s.rowVersion });
+        var g2 = Records.save(ctx, { module: 'GT-IN', data: { person: e.docNo } }); g2 = Records.submit(ctx, { module: 'GT-IN', uid: g2.uid, rowVersion: g2.rowVersion }); eq(g2.state, 'VALID');
+      });
       t('reconciliation passes on clean data', function () { var r = Recon.run(); if (!r.ok) throw new Error(JSON.stringify(r.results.filter(function (x) { return !x.ok; }))); });
     } finally { Platform.useStore(null); if (cleanup) cleanup(); }
     var passed = results.filter(function (r) { return r.ok; }).length;
