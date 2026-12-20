@@ -38,6 +38,12 @@ test('session store keeps the token only in the given tab storage and clears it'
   assert.ok(isExpired(null, 0)); assert.ok(isExpired({ expiresAt: '2020-01-01T00:00:00Z' }, Date.now())); assert.ok(!isExpired({ expiresAt: '2099-01-01T00:00:00Z' }, Date.now()));
   assert.ok(isIdle(0, 30, 30 * 60000)); assert.ok(!isIdle(0, 30, 29 * 60000));
 });
-test('menu starts with the dashboard only; no portal screens before approval', () => {
-  assert.deepStrictEqual(menuFor({ role: 'ADMIN' }).map(m => m.id), ['dashboard']); assert.strictEqual(portalTitle({ role: 'ADMIN' }), 'Admin / Master Control');
+test('Admin menu has only the approved Admin screens; other roles get the dashboard only until their portal is approved', () => {
+  assert.deepStrictEqual(menuFor({ role: 'ADMIN' }).map(m => m.id), ['dashboard', 'exceptions', 'users', 'roles', 'handovers', 'emergency', 'audit']);
+  assert.deepStrictEqual(menuFor({ role: 'GATE_MGR' }).map(m => m.id), ['dashboard']); assert.strictEqual(portalTitle({ role: 'ADMIN' }), 'Admin / Master Control');
+});
+test('dates are shown day-month-year in Indian time; money-free formatting helpers', async () => {
+  const { when, route } = await import('../src/lib/format.js');
+  assert.strictEqual(when('2026-12-20T06:25:00.000Z'), '20-12-2026 11:55'); assert.strictEqual(when(''), '');
+  assert.strictEqual(route({ fromPortal: 'GT', toPortal: 'ST' }), 'Gate to Store');
 });

@@ -1,7 +1,15 @@
 // What each role sees in the side menu. Portal screens are added one portal at a time, only after management approves the one before.
-export const ROLE_LABEL = { ADMIN: 'Admin' };
 export function menuFor(user) {
-  const items = [{ id: 'dashboard', label: 'Dashboard' }];
-  return items;
+  if (user && user.role === 'ADMIN') return [
+    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'exceptions', label: 'Risk & Exception Centre' },
+    { id: 'users', label: 'Users and PINs' },
+    { id: 'roles', label: 'Roles and permissions' },
+    { id: 'handovers', label: 'Events and handovers' },
+    { id: 'emergency', label: 'Emergency Control' },
+    { id: 'audit', label: 'Audit history' }
+  ];
+  return [{ id: 'dashboard', label: 'Dashboard' }];
 }
 export function portalTitle(user) { return user && user.role === 'ADMIN' ? 'Admin / Master Control' : 'BALSONS EOS V2'; }
+export function pageTitle(menu, id) { const m = menu.find(x => x.id === id); return m ? m.label : 'Dashboard'; }

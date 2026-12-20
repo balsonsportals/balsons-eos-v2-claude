@@ -29,6 +29,10 @@ var ACTIONS = {
   'control.recovery.list': { perm: 'control.recovery.list', run: function () { return Control.recoveryList(); } },
   'control.banners':      { perm: 'control.banners', allowWhileMustChange: true, run: function () { return Control.banners(); } },
   'control.trace':        { perm: 'control.trace', run: function (ctx, d) { return Handover.trace(d.query, null); } },
+  'admin.summary':        { perm: 'admin.summary', run: function () { return AdminViews.summary(); } },
+  'admin.exceptions.list': { perm: 'admin.exceptions.list', run: function (ctx, d) { return AdminViews.exceptions(d); } },
+  'admin.roles.view':     { perm: 'admin.roles.view', run: function () { return AdminViews.roles(); } },
+  'admin.handovers.recent': { perm: 'admin.handovers.recent', run: function (ctx, d) { return AdminViews.recentEvents(d); } },
   'system.selftest':      { perm: 'system.selftest', run: function () { assertTestEnvironment(); return GoogleTests.run(); } }
 };
 

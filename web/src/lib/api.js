@@ -5,11 +5,11 @@ export class ApiError extends Error {
 }
 export function makeApi(baseUrl, fetchImpl) {
   const f = fetchImpl || ((...a) => fetch(...a));
-  async function call(action, data, token) {
+  async function call(action, data, token, idemKey) {
     if (!baseUrl) throw new ApiError('NO_API_URL', 'The system address is not set up', 0);
     let res;
     try {
-      res = await f(baseUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, data: data || {}, token: token || undefined }), redirect: 'follow' });
+      res = await f(baseUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, data: data || {}, token: token || undefined, idemKey: idemKey || undefined }), redirect: 'follow' });
     } catch (e) { throw new ApiError('NETWORK', 'Cannot reach the system. Check the connection and try again.', 0); }
     let body;
     try { body = await res.json(); } catch (e) { throw new ApiError('BAD_RESPONSE', 'The system gave an unreadable answer', res.status); }
