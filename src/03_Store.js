@@ -89,11 +89,19 @@ var SheetsStore = {
     }
   },
   /** Text Google could turn into a number, date, boolean or formula is written with a leading apostrophe (shown and read back without it). */
-  _literal: function (v) { return (typeof v === 'string' && /^(\s*[-+=.0-9']|true$|false$)/i.test(v)) ? "'" + v : v; },
-  /** Rows are written with no cell-format call (2.4.10): the columns were set to plain text when the sheet was set up, and any value
-   *  Google could still turn into a number, date, true/false or formula carries a leading apostrophe, which Google keeps as literal text
-   *  in every kind of cell, including a sheet converted into a Google Sheets table. */
-  _writeRow: function (rg, vals) { rg.setValues([vals.map(SheetsStore._literal)]); },
+  /** Repairs values written by 2.4.10: it put an apostrophe in front of text starting with a digit, sign, dot, "=", apostrophe or true/false. */
+  _unliteral: function (v) { return (typeof v === 'string' && /^'(\s*[-+=.0-9']|true$|false$)/i.test(v)) ? v.slice(1) : v; },
+  /** As in 2.4.8 (proven in Google): plain-text format, then the values; text starting with "=" is written as rich text (literal).
+   *  2.4.10 wrote a leading apostrophe instead, which Google keeps as a real character in plain-text cells; _dec removes it again. */
+  _writeRow: function (rg, vals) {
+    rg.setNumberFormat('@');
+    var plain = vals.map(function (v) { return (typeof v === 'string' && v.charAt(0) === '=') ? '' : v; });
+    rg.setValues([plain]);
+    var sh = rg.getSheet(), r = rg.getRow(), c0 = rg.getColumn();
+    vals.forEach(function (v, j) {
+      if (typeof v === 'string' && v.charAt(0) === '=') sh.getRange(r, c0 + j).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).build());
+    });
+  },
   _enc: function (col, v) {
     if (v === undefined || v === null) return '';
     if (JSON_COLUMNS[col] && typeof v === 'object') v = JSON.stringify(v);
@@ -101,6 +109,7 @@ var SheetsStore = {
   },
   _dec: function (col, v) {
     if (v instanceof Date) v = v.toISOString();
+    if (typeof v === 'string') v = SheetsStore._unliteral(v);
     if (NUMBER_COLUMNS[col]) return v === '' ? '' : Number(v);
     if (BOOL_COLUMNS[col]) return v === true || String(v).toLowerCase() === 'true';
     return v === null || v === undefined ? '' : String(v);
@@ -141,7 +150,7 @@ var SheetsStore = {
           var have = {}; rows().forEach(function (x) { have[String(x[pk])] = 1; });
           var out = list.map(function (row) { var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; }); if (have[String(r[pk])]) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409); have[String(r[pk])] = 1; return r; });
           var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, out.length, cols.length);
-          rg.setValues(out.map(function (r) { return line(r).map(SheetsStore._literal); }));
+          rg.setNumberFormat('@'); rg.setValues(out.map(function (r) { return line(r).map(function (v) { return (typeof v === 'string' && v.charAt(0) === '=') ? "'" + v : v; }); }));
           written(); return out;
         },
         update: function (k, patch) {
