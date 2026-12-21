@@ -85,3 +85,22 @@ test('portal records on the Sheets store (strict fake Google): employee, clearan
   const d = R.save(ctx, { module: 'ST-ISS', data: { issued_to: emp.docNo }, lines: [{ item: it.docNo, qty: '3' }] });
   assert.throws(() => R.submit(ctx, { module: 'ST-ISS', uid: d.uid, rowVersion: d.rowVersion }), /only 2 available/);
 });
+
+test('a sheet converted into a Google Sheets table (typed columns) still saves as literal text, and Admin is told once', () => {
+  const { makeFakeSpreadsheet, richTextApp } = require('./fakes'); const e = makeEnv(); e.ctx.SpreadsheetApp = { newRichTextValue: richTextApp.newRichTextValue };
+  const ss = makeFakeSpreadsheet(); const sc = e.ctx.Modules.schemas('ST');
+  e.ctx.SheetsStore.ensureSheets(ss, sc.schemas); const store = e.ctx.SheetsStore._wrap(ss, sc.schemas, sc.pks);
+  const sh = ss._sheets.find(x => x.name === 'ISSUES'); sh.typedTable = true;
+  const cols = sc.schemas.ISSUES, row = {}; cols.forEach(c => { row[c] = ''; });
+  Object.assign(row, { RECORD_UID: 'U1', DOC_NO: 'BHLS-ST-ISS-0001', DOC_DATE: '2026-12-21', REVISION_NO: '0', ROW_VERSION: '1', CREATED_AT: '2026-12-21T09:00:00Z', RECORD_STATE: 'VALID', STATE_REASON: '=SUM(1)', ISSUED_TO: 'BHLS-EMP-0001' });
+  store.table('ISSUES').insert(row);
+  store.table('ISSUES').update('U1', { STATE_REASON: '+91 98600', ROW_VERSION: '2' });
+  store.table('ISSUES').insertMany([Object.assign({}, row, { RECORD_UID: 'U2', DOC_NO: 'BHLS-ST-ISS-0002' })]);
+  const got = store.table('ISSUES').get('U1');
+  assert.strictEqual(got.DOC_DATE, '2026-12-21', 'a date stays text'); assert.strictEqual(got.ROW_VERSION, '2'); assert.strictEqual(got.STATE_REASON, '+91 98600');
+  assert.strictEqual(store.table('ISSUES').get('U2').STATE_REASON, '=SUM(1)', 'a formula-looking value stays literal');
+  const ex = e.ctx.Platform.store().table('EXCEPTIONS').all().filter(x => x.source === 'sheets'); assert.strictEqual(ex.length, 1); assert.ok(/ISSUES/.test(ex[0].detail));
+  // any other Sheets error is not hidden
+  sh.typedTable = false; const g = ss._sheets.find(x => x.name === 'GRN'); const orig = g.api.getRange; g.api.getRange = (...a) => Object.assign(orig(...a), { setNumberFormat: () => { throw new Error('Service unavailable'); } });
+  assert.throws(() => store.table('GRN').insert(Object.assign({}, row, { RECORD_UID: 'G1', DOC_NO: 'BHLS-ST-GRN-0001' })), /Service unavailable/);
+});

@@ -71,14 +71,26 @@ var SheetsStore = {
         else fail('SCHEMA_DRIFT', 'Sheet ' + n + ' header differs from the approved schema', 500);
       }
       // plain-text format for every data cell: Google must never turn an ID, a hash, a date or "=..." into a number, date or formula
-      sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), cols.length).setNumberFormat('@');
+      SheetsStore._textFormat(sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), cols.length));
     });
     var blank = ss.getSheetByName('Sheet1'); if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);
   },
   /** Writes one row as plain text. setValues() turns any text starting with "=" into a formula even in a '@' cell, so such cells
    *  are written as rich text (always literal text). */
+  /** Plain-text format for a range. A sheet someone converted into a Google Sheets table refuses number formats on its typed
+   *  columns (seen in TEST, 21 Dec 2026): then saving still works, values are written as literal text, and Admin is told once. */
+  _textFormat: function (rg) {
+    try { rg.setNumberFormat('@'); return true; }
+    catch (e) {
+      if (!/typed column/i.test(String(e && e.message))) throw e;
+      try { Recon.raise('HIGH', 'sheets', 'Sheet ' + rg.getSheet().getName() + ' was converted to a Google Sheets table. Saving still works, but revert it to a normal range (table menu, Revert to a normal range) so every cell stays plain text.'); } catch (x) { /* never block the save */ }
+      return false;
+    }
+  },
+  /** Text Google could turn into a number, date, boolean or formula is written with a leading apostrophe (shown and read back without it). */
+  _literal: function (v) { return (typeof v === 'string' && /^(\s*[-+=.0-9]|true$|false$)/i.test(v)) ? "'" + v : v; },
   _writeRow: function (rg, vals) {
-    rg.setNumberFormat('@');
+    if (!SheetsStore._textFormat(rg)) { rg.setValues([vals.map(SheetsStore._literal)]); return; }
     var plain = vals.map(function (v) { return (typeof v === 'string' && v.charAt(0) === '=') ? '' : v; });
     rg.setValues([plain]);
     var sh = rg.getSheet(), r = rg.getRow(), c0 = rg.getColumn();
@@ -133,7 +145,8 @@ var SheetsStore = {
           var have = {}; rows().forEach(function (x) { have[String(x[pk])] = 1; });
           var out = list.map(function (row) { var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; }); if (have[String(r[pk])]) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409); have[String(r[pk])] = 1; return r; });
           var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, out.length, cols.length);
-          rg.setNumberFormat('@'); rg.setValues(out.map(function (r) { return line(r).map(function (v) { return (typeof v === 'string' && v.charAt(0) === '=') ? "'" + v : v; }); }));
+          var asText = SheetsStore._textFormat(rg);
+          rg.setValues(out.map(function (r) { return line(r).map(function (v) { return asText ? ((typeof v === 'string' && v.charAt(0) === '=') ? "'" + v : v) : SheetsStore._literal(v); }); }));
           written(); return out;
         },
         update: function (k, patch) {

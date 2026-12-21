@@ -6,6 +6,7 @@ function makeFakeSpreadsheet(opts) {
   opts = opts || {};
   const sheets = [];
   function convert(v, text) {
+    if (typeof v === 'string' && v.charAt(0) === "'") return v.slice(1);      // real Google: a leading apostrophe keeps the rest as literal text
     // Real Google: setValues() turns text starting with '=' into a formula even in a plain-text cell.
     if (typeof v === 'string' && /^=/.test(v)) return 'FORMULA:' + v;
     if (text) return typeof v === 'string' ? v : String(v);
@@ -28,7 +29,7 @@ function makeFakeSpreadsheet(opts) {
         setRichTextValue: (rt) => { sh.cells[row - 1] = sh.cells[row - 1] || []; sh.cells[row - 1][col - 1] = rt._text; },
         getValues: () => { const out = []; for (let r = 0; r < nr; r++) { const line = []; for (let c = 0; c < nc; c++) { const x = (sh.cells[row - 1 + r] || [])[col - 1 + c]; line.push(x === undefined ? '' : x); } out.push(line); } return out; },
         setValues: (vals) => { for (let r = 0; r < nr; r++) { sh.cells[row - 1 + r] = sh.cells[row - 1 + r] || []; for (let c = 0; c < nc; c++) { const text = !opts.noTextFormat && !!sh.formats[(row + r) + ':' + (col + c)] || (row + r > 1 && !opts.noTextFormat && sh.formats['col:' + (col + c)]); sh.cells[row - 1 + r][col - 1 + c] = convert(vals[r][c], text); } } return { setFontWeight: () => {} }; },
-        setNumberFormat: (f) => { if (f === '@') for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) { sh.formats[(row + r) + ':' + (col + c)] = true; if (nr > 100) sh.formats['col:' + (col + c)] = true; } },
+        setNumberFormat: (f) => { if (sh.typedTable) throw new Error("Exception: You can't set the number format of cells in a typed column."); if (f === '@') for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) { sh.formats[(row + r) + ':' + (col + c)] = true; if (nr > 100) sh.formats['col:' + (col + c)] = true; } },
         setFontWeight: () => ({})
       })
     };
