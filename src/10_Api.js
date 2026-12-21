@@ -12,6 +12,7 @@ var ACTIONS = {
   'auth.logout':       { perm: 'auth.logout', allowWhileMustChange: true, run: function (ctx) { return Auth.logout(ctx); } },
   'auth.me':           { perm: 'auth.me', allowWhileMustChange: true, run: function (ctx) { return Auth.publicUser(ctx.user); } },
   'auth.changePin':    { perm: 'auth.changePin', allowWhileMustChange: true, run: function (ctx, d) { return Auth.changePin(ctx, d.oldPin, d.newPin); } },
+  'admin.user.createManagers': { perm: 'admin.user.create', write: true, run: function (ctx, d) { return Auth.createManagers(ctx.user, d); } },
   'admin.user.create': { perm: 'admin.user.create', idem: true, write: true, run: function (ctx, d) { return Auth.createUser(ctx.user, d); } },
   'admin.user.list':   { perm: 'admin.user.list', run: function () { return Auth.listUsers(); } },
   'admin.user.setStatus': { perm: 'admin.user.setStatus', write: true, run: function (ctx, d) { return Auth.setStatus(ctx, d.uid, d.status); } },

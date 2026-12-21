@@ -25,8 +25,8 @@ export default function Login({ api, onSignedIn, notice, envLabel }) {
         <h1>BALSONS EOS V2</h1>
         <p className="sub">Jupiter JTRWF · Enterprise Operating System</p>
         <div className="field">
-          <label htmlFor="uid">User ID</label>
-          <input id="uid" className="text" value={uid} onChange={e => setUid(e.target.value)} placeholder="BHLS-USR-0001" autoCapitalize="characters" autoComplete="username" spellCheck={false} autoFocus />
+          <label htmlFor="uid">User ID or sign-in name</label>
+          <input id="uid" className="text" value={uid} onChange={e => setUid(e.target.value)} placeholder="BHLS-USR-0001 or MGR.GATE" autoCapitalize="characters" autoComplete="username" spellCheck={false} autoFocus />
         </div>
         <PinBoxes id="pin" label="6-digit PIN" value={pin} onChange={setPin} onEnter={submit} />
         {notice ? <div className="msg info" role="status">{notice}</div> : null}

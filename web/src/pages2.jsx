@@ -16,6 +16,13 @@ export function Users({ api, token, me }) {
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const loginRoles = (roles.data ? roles.data.roles : []).filter(r => !r.waiting);
+  const [made, setMade] = useState(null);
+  const [mgrConfirm, setMgrConfirm] = useState(false);
+  async function createManagers() {
+    setErr(''); setNote('');
+    try { setMade(await api.call('admin.user.createManagers', { confirm: true }, token, idem())); setMgrConfirm(false); list.reload(); }
+    catch (e) { setErr(friendly(e)); }
+  }
 
   async function setStatus(u, status) {
     setErr(''); setNote('');
@@ -27,11 +34,20 @@ export function Users({ api, token, me }) {
       actions={<button className="btn primary" onClick={() => { setForm({ name: '', role: '', tempPin: '' }); setNote(''); setErr(''); }}>+ New user</button>}>
       {note ? <div className="msg info">{note}</div> : null}
       {err ? <div className="msg error" role="alert">{err}</div> : null}
+      <div className="panel">
+        <h3>Portal managers</h3>
+        <p className="muted sm">Creates one manager for each portal with the sign-in names MGR.GATE, MGR.HR, MGR.PAYROLL, MGR.STORE, MGR.PURCHASE, MGR.OPERATIONS and MGR.SAFETY. Each gets its own random temporary PIN, shown once below; each must set their own PIN at first sign-in. Names already in use are skipped.</p>
+        {made ? <div className="msg info"><strong>Write these down or print this screen now. The temporary PINs are not shown again.</strong>
+          <Table rows={made.map(m => ({ id: m.login, ...m }))} cols={[{ k: 'login', h: 'Sign-in name' }, { k: 'uid', h: 'User ID' }, { k: 'name', h: 'Role' }, { k: 'tempPin', h: 'Temporary PIN', r: (m) => m.skipped ? 'already existed' : <strong className="pin">{m.tempPin}</strong> }]} />
+          <div className="form-actions"><button className="btn ghost dark" onClick={() => window.print()}>Print</button><button className="btn ghost dark" onClick={() => setMade(null)}>I have noted them, hide</button></div></div>
+          : <><label className="check"><input type="checkbox" checked={mgrConfirm} onChange={e => setMgrConfirm(e.target.checked)} /> Create the portal managers that do not exist yet</label>
+            <div className="form-actions"><button className="btn primary" disabled={!mgrConfirm} onClick={createManagers}>Create portal managers</button></div></>}
+      </div>
       {form ? <UserForm api={api} token={token} form={form} setForm={setForm} roles={loginRoles} waiting={(roles.data ? roles.data.roles : []).filter(r => r.waiting)} onDone={(m) => { setForm(null); setNote(m); list.reload(); }} /> : null}
       {reset ? <ResetForm api={api} token={token} user={reset} onClose={() => setReset(null)} onDone={(m) => { setReset(null); setNote(m); list.reload(); }} /> : null}
       <Status loading={list.loading && !list.data} error={list.error} />
       <Table rows={list.data} cols={[
-        { k: 'uid', h: 'User ID' }, { k: 'name', h: 'Name' }, { k: 'role', h: 'Role', r: (u) => ROLE_NAME[u.role] || u.role },
+        { k: 'uid', h: 'User ID' }, { k: 'login', h: 'Sign-in name' }, { k: 'name', h: 'Name' }, { k: 'role', h: 'Role', r: (u) => ROLE_NAME[u.role] || u.role },
         { k: 'status', h: 'Status', r: (u) => <Badge kind={u.status === 'ACTIVE' ? 'good' : 'bad'}>{u.status === 'ACTIVE' ? 'Active' : 'Disabled'}</Badge> },
         { k: 'mustChangePin', h: 'PIN', r: (u) => u.mustChangePin ? <Badge kind="warn">Must change at next sign-in</Badge> : 'Set by the user' },
         { k: 'act', h: '', r: (u) => u.uid === me.uid ? <span className="muted sm">You</span> : <span className="row-actions">

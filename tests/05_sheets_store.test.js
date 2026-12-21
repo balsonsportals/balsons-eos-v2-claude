@@ -20,7 +20,7 @@ test('SheetsStore: every approved sheet is created with its header; a changed he
 
 test('SheetsStore: IDs, dates, hashes, booleans, numbers and "=..." text survive a round trip', () => {
   const { store } = sheetsEnv(); const t = store.table('USERS');
-  const row = { id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', uid: 'BHLS-USR-0001', name: '=HYPERLINK("x")', role: 'ADMIN', status: 'ACTIVE', pinHash: '0123456789012345678901234567890123456789012345678901234567890123', pinSalt: '00112233445566778899aabbccddeeff', pinIter: 60000, mustChangePin: true, failCount: 0, lockedUntil: '', lastLogin: '', createdAt: '2026-12-19T08:30:00.000Z', createdBy: 'SYSTEM', rowVersion: 1, projectSite: 'JTRWF' };
+  const row = { id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', uid: 'BHLS-USR-0001', name: '=HYPERLINK("x")', role: 'ADMIN', status: 'ACTIVE', pinHash: '0123456789012345678901234567890123456789012345678901234567890123', pinSalt: '00112233445566778899aabbccddeeff', pinIter: 60000, mustChangePin: true, failCount: 0, lockedUntil: '', lastLogin: '', createdAt: '2026-12-19T08:30:00.000Z', createdBy: 'SYSTEM', rowVersion: 1, projectSite: 'JTRWF', login: 'MGR.GATE' };
   t.insert(row); const back = t.get('01ARZ3NDEKTSV4RRFFQ69G5FAV');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(back)), row);
   t.update(row.id, { failCount: 3, mustChangePin: false, rowVersion: 2 });

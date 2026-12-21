@@ -32,8 +32,16 @@ var Auth = (function () {
       try { checkPinRules(d); return d; } catch (e) { /* try again */ }
     }
   }
-  function publicUser(u) { return { uid: u.uid, name: u.name, role: u.role, status: u.status, mustChangePin: !!u.mustChangePin, projectSite: u.projectSite }; }
+  function publicUser(u) { return { uid: u.uid, login: u.login || '', name: u.name, role: u.role, status: u.status, mustChangePin: !!u.mustChangePin, projectSite: u.projectSite }; }
   function byUid(uid) { return Platform.store().table('USERS').find(function (u) { return u.uid === uid; })[0] || null; }
+  /** A user signs in with the User ID (BHLS-USR-0001) or the short sign-in name given by Admin (e.g. MGR.GATE). */
+  function byUidOrLogin(x) { return byUid(x) || Platform.store().table('USERS').find(function (u) { return u.login && String(u.login).toUpperCase() === x; })[0] || null; }
+  function cleanLogin(x) {
+    var l = String(x || '').trim().toUpperCase(); if (!l) return '';
+    if (!/^[A-Z][A-Z0-9.]{2,19}$/.test(l) || /^BHLS-/.test(l)) fail('BAD_LOGIN', 'Sign-in name: 3 to 20 letters, digits or dots, starting with a letter', 400);
+    if (byUidOrLogin(l)) fail('LOGIN_TAKEN', l + ' is already used', 409);
+    return l;
+  }
   function setPinFields(pin) { var salt = Util.hex(Platform.randomBytes(16)); return { pinSalt: salt, pinIter: CONFIG.PIN_ITERATIONS, pinHash: hashPin(pin, salt, CONFIG.PIN_ITERATIONS) }; }
 
   function createUserLocked(actor, a) {
@@ -41,17 +49,32 @@ var Auth = (function () {
     if (ROLES_WAITING[a.role]) fail('ROLE_WAITING', 'This role has no login until ' + ROLES_WAITING[a.role] + ' is answered by management', 409);
     if (!a.name || String(a.name).trim().length < 2) fail('NAME_REQUIRED', 'Name is required', 400);
     checkPinRules(a.tempPin);
+    var login = cleanLogin(a.login);
     var uid = Numbering.issueLocked('USR');
     var rec = {
       id: Ids.ulid(), uid: uid, name: String(a.name).trim(), role: a.role, status: 'ACTIVE', mustChangePin: true, failCount: 0, lockedUntil: '', lastLogin: '',
-      createdAt: Util.iso(Platform.now()), createdBy: actor ? actor.uid : 'SYSTEM', rowVersion: 1, projectSite: CONFIG.PROJECT_SITE
+      createdAt: Util.iso(Platform.now()), createdBy: actor ? actor.uid : 'SYSTEM', rowVersion: 1, projectSite: CONFIG.PROJECT_SITE, login: login
     };
     var f = setPinFields(a.tempPin); rec.pinSalt = f.pinSalt; rec.pinIter = f.pinIter; rec.pinHash = f.pinHash;
     Platform.store().table('USERS').insert(rec);
-    Audit.appendLocked({ actor: actor ? actor.uid : 'SYSTEM', role: actor ? actor.role : '', action: 'admin.user.create', entity: 'USER', entityId: uid, detail: { name: rec.name, role: rec.role, tempPin: a.tempPin } });
+    Audit.appendLocked({ actor: actor ? actor.uid : 'SYSTEM', role: actor ? actor.role : '', action: 'admin.user.create', entity: 'USER', entityId: uid, detail: { name: rec.name, role: rec.role, login: login, tempPin: a.tempPin } });
     return publicUser(rec);
   }
   function createUser(actor, a) { return Platform.withLock(function () { return createUserLocked(actor, a); }); }
+  /** Owner's request (21 Dec 2026): one manager per portal, sign-in names MGR.<PORTAL>, each with its own random temporary PIN.
+   *  The PINs are returned once, to the Admin who asked, and must be changed at first sign-in. Existing sign-in names are skipped. */
+  var MANAGER_LOGINS = [['MGR.GATE', 'GATE_MGR', 'Gate Manager'], ['MGR.HR', 'HR_MGR', 'HR Manager'], ['MGR.PAYROLL', 'PAYROLL_MGR', 'Payroll Manager'], ['MGR.STORE', 'STORE_MGR', 'Store Manager'],
+    ['MGR.PURCHASE', 'PURCHASE_MGR', 'Purchase Manager'], ['MGR.OPERATIONS', 'OPS_MGR', 'Operations Manager'], ['MGR.SAFETY', 'SAFETY_MGR', 'Safety Manager']];
+  function createManagers(actor, d) {
+    if (!d || d.confirm !== true) fail('CONFIRM_REQUIRED', 'Confirm this action to continue', 400);
+    return Platform.withLock(function () {
+      return MANAGER_LOGINS.map(function (m) {
+        if (byUidOrLogin(m[0])) { var x = byUidOrLogin(m[0]); return { login: m[0], uid: x.uid, role: x.role, name: x.name, tempPin: '', skipped: true }; }
+        var pin = randomPin(), u = createUserLocked(actor, { name: m[2], role: m[1], tempPin: pin, login: m[0] });
+        return { login: m[0], uid: u.uid, role: m[1], name: m[2], tempPin: pin, skipped: false };
+      });
+    });
+  }
 
   function revokeSessionsLocked(userId, reason, exceptId) {
     var t = Platform.store().table('SESSIONS'), now = Util.iso(Platform.now());
@@ -61,7 +84,8 @@ var Auth = (function () {
   function login(uid, pin) {
     uid = String(uid || '').trim().toUpperCase(); pin = String(pin || '');
     return Platform.withLock(function () {
-      var users = Platform.store().table('USERS'), u = byUid(uid), now = Platform.now();
+      var users = Platform.store().table('USERS'), u = byUidOrLogin(uid), now = Platform.now();
+      if (u) uid = u.uid;                                                   // signed in with the short name: record the User ID
       if (!/^\d{6}$/.test(pin) || !u) {                                  // equal work for unknown users, same message
         Util.pbkdf2Hex('0', [0, 1, 2, 3].concat(pepper()), CONFIG.PIN_ITERATIONS);
         Audit.appendLocked({ actor: uid || 'UNKNOWN', action: 'auth.login', entity: 'USER', entityId: uid, outcome: 'FAIL', detail: { why: 'unknown user or bad format' } });
@@ -156,5 +180,5 @@ var Auth = (function () {
     open.forEach(function (s) { t.update(s.id, { revokedAt: now, revokeReason: reason }); });
     return open.length;
   }
-  return { revokeAllSessionsLocked: revokeAllSessionsLocked, createUser: createUser, createUserLocked: createUserLocked, login: login, resolve: resolve, logout: logout, changePin: changePin, setStatus: setStatus, resetPin: resetPin, listUsers: listUsers, randomPin: randomPin, checkPinRules: checkPinRules, publicUser: publicUser };
+  return { createManagers: createManagers, revokeAllSessionsLocked: revokeAllSessionsLocked, createUser: createUser, createUserLocked: createUserLocked, login: login, resolve: resolve, logout: logout, changePin: changePin, setStatus: setStatus, resetPin: resetPin, listUsers: listUsers, randomPin: randomPin, checkPinRules: checkPinRules, publicUser: publicUser };
 })();

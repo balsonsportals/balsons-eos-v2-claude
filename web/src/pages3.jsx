@@ -466,6 +466,7 @@ export function Dossier({ api, token, initial }) {
 
 // ---------- Store: tool status and loading the tool list ----------
 function parseCsv(text) {
+  text = String(text).replace(/^\ufeff/, '');   // Excel and Google add an invisible marker (BOM) before the first column name
   const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < text.length; i++) { const c = text[i];
     if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }

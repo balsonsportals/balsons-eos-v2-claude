@@ -90,3 +90,17 @@ test('PIN hashing timing (information)', () => {
   A.createUser(null, { name: 'Timing', role: 'HR_MGR', tempPin: '739152' }); const ms = Date.now() - t0;
   console.log('    PBKDF2 60000 iterations in Node: ' + ms + ' ms'); assert.ok(ms < 2000);
 });
+
+test('portal managers (21 Dec 2026): MGR.<PORTAL> sign-in names, random temporary PINs shown once, sign-in by name works, run twice skips', () => {
+  const { makeEnv, withAdmin } = require('./harness');
+  const e = makeEnv(); const a = withAdmin(e);
+  assert.strictEqual(e.call('admin.user.createManagers', {}, a.token).error.code, 'CONFIRM_REQUIRED');
+  const r = e.call('admin.user.createManagers', { confirm: true }, a.token); assert.ok(r.ok, JSON.stringify(r));
+  assert.deepStrictEqual(r.data.map(m => m.login), ['MGR.GATE', 'MGR.HR', 'MGR.PAYROLL', 'MGR.STORE', 'MGR.PURCHASE', 'MGR.OPERATIONS', 'MGR.SAFETY']);
+  assert.ok(r.data.every(m => /^\d{6}$/.test(m.tempPin) && !m.skipped)); assert.strictEqual(new Set(r.data.map(m => m.tempPin)).size > 1, true);
+  const gate = r.data[0]; const s = e.call('auth.login', { uid: 'mgr.gate', pin: gate.tempPin }); assert.ok(s.ok, JSON.stringify(s));
+  assert.strictEqual(s.data.user.uid, gate.uid); assert.strictEqual(s.data.user.mustChangePin, true); assert.strictEqual(s.data.user.login, 'MGR.GATE');
+  const again = e.call('admin.user.createManagers', { confirm: true }, a.token).data; assert.ok(again.every(m => m.skipped && m.tempPin === ''));
+  assert.ok(!JSON.stringify(e.store.table('AUDIT_LOG').all()).includes(gate.tempPin), 'no PIN in the audit trail');
+  assert.strictEqual(e.call('admin.user.create', { name: 'Another', role: 'GATE_MGR', tempPin: '739152', login: 'MGR.GATE' }, a.token).error.code, 'LOGIN_TAKEN');
+});

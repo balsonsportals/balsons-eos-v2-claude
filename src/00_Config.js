@@ -5,7 +5,7 @@
  */
 var CONFIG = {
   SYSTEM: 'BALSONS EOS V2',
-  VERSION: '2.4.2',                 // v2.<phase>.<build>
+  VERSION: '2.4.3',                 // v2.<phase>.<build>
   COMPANY: 'BHLS',                  // P19: brand prefix
   PROJECT_SITE: 'JTRWF',            // P27: separate field, never inside an ID
   PIN_LENGTH: 6,                    // P15: user ID + 6-digit PIN
@@ -64,7 +64,7 @@ var ID_TYPES = (function () {
 
 /** Sheet schemas for the Admin workspace (portal 00). Column order is the sheet's header row. */
 var SCHEMAS = {
-  USERS:            ['id', 'uid', 'name', 'role', 'status', 'pinHash', 'pinSalt', 'pinIter', 'mustChangePin', 'failCount', 'lockedUntil', 'lastLogin', 'createdAt', 'createdBy', 'rowVersion', 'projectSite'],
+  USERS:            ['id', 'uid', 'name', 'role', 'status', 'pinHash', 'pinSalt', 'pinIter', 'mustChangePin', 'failCount', 'lockedUntil', 'lastLogin', 'createdAt', 'createdBy', 'rowVersion', 'projectSite', 'login'],   // login: optional short sign-in name, e.g. MGR.GATE (21 Dec 2026)
   SESSIONS:         ['id', 'userId', 'tokenHash', 'createdAt', 'lastSeen', 'expiresAt', 'revokedAt', 'revokeReason'],
   AUDIT_LOG:        ['seq', 'ts', 'actor', 'role', 'action', 'entity', 'entityId', 'outcome', 'detail', 'prevHash', 'hash'],
   NUMBER_SEQUENCES: ['seriesKey', 'lastSerial', 'updatedAt', 'rowVersion'],
