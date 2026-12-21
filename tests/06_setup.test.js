@@ -37,7 +37,7 @@ test('bootstrap refuses to run outside TEST', () => {
 });
 
 test('health is public, read-only and carries no secret; shows the last self-test', () => {
-  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.4.1', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
+  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.4.2', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
   const h = e.call('system.health', {}); assert.strictEqual(h.data.env, 'TEST'); assert.strictEqual(h.data.projectSite, 'JTRWF'); assert.strictEqual(h.data.lastSelfTest.passed, 9);
   assert.ok(!JSON.stringify(h).match(/pepper|ADMIN_SPREADSHEET_ID|[0-9a-f]{32}/i));
 });
@@ -69,4 +69,32 @@ test('PIN timing check returns usable numbers for the configured rounds', () => 
   const e = makeEnv(); const t = JSON.parse(JSON.stringify(e.ctx.measurePinTiming()));
   assert.strictEqual(t.rounds, 20000); assert.ok(t.ms >= 1); assert.strictEqual(t.configured, e.ctx.CONFIG.PIN_ITERATIONS);
   assert.ok(t.projectedLoginMs >= 1 && t.projectedAt210k >= t.projectedAt100k && t.projectedAt100k >= 1);
+});
+
+test('live sheets only grow at the end: every portal sheet still starts with the columns it had when it went live (schema-lock.json)', () => {
+  const e = makeEnv(); const lock = require('./schema-lock.json');
+  // the three sheets that were already live at 2.3.0 with these first columns
+  const v230 = { HR: { LEAVE_APPLICATIONS: ['PERSON', 'FROM_DATE', 'TO_DATE'] }, PY: { CASH_ADVANCES: ['PERSON', 'ADVANCE_DATE', 'AMOUNT', 'REMARKS'] }, SF: { JTRWF_PERMITS: ['JTRWF_PERMIT_NO', 'SCAN_LINK', 'WO_REF', 'AREA', 'VALID_FROM', 'VALID_TO'] } };
+  for (const p of Object.keys(lock)) {
+    const now = e.ctx.Modules.schemas(p).schemas;
+    for (const sheet of Object.keys(lock[p])) {
+      assert.ok(now[sheet], p + ' ' + sheet + ' must never be removed');
+      assert.strictEqual(JSON.stringify(now[sheet].slice(0, lock[p][sheet].length)), JSON.stringify(lock[p][sheet]), p + ' ' + sheet + ': columns may only be added at the end');
+    }
+  }
+  for (const p of Object.keys(v230)) for (const sheet of Object.keys(v230[p])) {
+    const cols = e.ctx.Modules.schemas(p).schemas[sheet], common = e.ctx.COMMON_COLUMNS.length;
+    assert.strictEqual(JSON.stringify(cols.slice(common, common + v230[p][sheet].length)), JSON.stringify(v230[p][sheet]), sheet + ' keeps its 2.3.0 order');
+  }
+});
+
+test('upgrading a 2.3.0 workbook adds the new sheets and end columns without drift', () => {
+  const { makeFakeSpreadsheet } = require('./fakes');
+  const e = makeEnv(); e.ctx.SpreadsheetApp = { newRichTextValue: require('./fakes').richTextApp.newRichTextValue };
+  const ss = makeFakeSpreadsheet();
+  const old = { LEAVE_APPLICATIONS: e.ctx.COMMON_COLUMNS.concat(['PERSON', 'FROM_DATE', 'TO_DATE']) };
+  e.ctx.SheetsStore.ensureSheets(ss, old);
+  const now = e.ctx.Modules.schemas('HR').schemas;
+  e.ctx.SheetsStore.ensureSheets(ss, now);
+  const lv = ss._sheets.find(x => x.name === 'LEAVE_APPLICATIONS'); assert.strictEqual(JSON.stringify(lv.cells[0].slice(-2)), JSON.stringify(['LEAVE_TYPE', 'REASON']));
 });

@@ -49,8 +49,9 @@ var MODULES = (function () {
   add('HR-DOC', { label: 'HR documents', sheet: 'HR_DOCUMENTS', title: 'doc_type', fields: [
     person(), F('doc_type', 'Document type', 'text', REQ), F('id_last4', 'Last 4 characters of the ID number only', 'last4'), F('file_link', 'File link (Drive)'),
     F('valid_to', 'Valid to', 'date'), F('checked_original', 'Copy checked against the original', 'bool')] });
-  add('HR-LV', { label: 'Leave', sheet: 'LEAVE_APPLICATIONS', title: 'person', fields: [person(), F('leave_type', 'Leave', 'select', req({ options: ['Paid leave', 'Leave without pay'] })),
-    F('from_date', 'From', 'date', REQ), F('to_date', 'To', 'date', REQ), F('reason', 'Reason')], handovers: [{ code: 'H08', to: 'PY', on: ['submit'] }],
+  // columns are only ever added at the end of a live sheet (document 05): leave_type and reason came after 2.3.0
+  add('HR-LV', { label: 'Leave', sheet: 'LEAVE_APPLICATIONS', title: 'person', fields: [person(), F('from_date', 'From', 'date', REQ), F('to_date', 'To', 'date', REQ),
+    F('leave_type', 'Leave', 'select', req({ options: ['Paid leave', 'Leave without pay'] })), F('reason', 'Reason')], handovers: [{ code: 'H08', to: 'PY', on: ['submit'] }],
     note: 'Approved leave recorded by HR; it reaches Payroll (H08) and is proposed in attendance. Monthly employees: paid leave is paid, leave without pay is loss of pay. Daily-wage: leave is unpaid (P6).' });
   add('HR-JN', { label: 'Joining', sheet: 'JOINING', title: 'person', fields: [
     F('person', 'Employee', 'ref', req({ ref: 'EMP' })), F('joining_date', 'Joining date', 'date', REQ), F('remarks', 'Remarks', 'textarea')],
@@ -109,8 +110,8 @@ var MODULES = (function () {
   add('PY-MS', { label: 'Monthly payslip', sheet: 'PAYSLIPS_MONTHLY', title: 'name', systemOnly: true, print: 'payslip', fields: [F('employee', 'Employee', 'text'), F('name', 'Name', 'text'), F('month', 'Month', 'text'), F('run_ref', 'Payroll run', 'text'), F('net', 'Net pay', 'money'), F('paid_on', 'Paid on', 'date'), F('detail', 'Calculation', 'text', { system: true })] });
   add('PY-DS', { label: 'Daily-wage payslip', sheet: 'PAYSLIPS_DAILY', title: 'name', systemOnly: true, print: 'payslip', fields: [F('employee', 'Employee', 'text'), F('name', 'Name', 'text'), F('month', 'Month', 'text'), F('run_ref', 'Payroll run', 'text'), F('net', 'Net pay', 'money'), F('paid_on', 'Paid on', 'date'), F('detail', 'Calculation', 'text', { system: true })] });
   add('PY-ADV', { label: 'Cash advance', sheet: 'CASH_ADVANCES', title: 'person', approval: 'P7', fields: [
-    person('Employee', { ref: 'EMP' }), F('advance_date', 'Date given', 'date', REQ), F('purpose', 'Purpose', 'text', REQ), F('amount', 'Amount (INR)', 'money', REQ),
-    F('instalment', 'Recovery per payroll (INR)', 'money', REQ), F('remarks', 'Remarks')],
+    person('Employee', { ref: 'EMP' }), F('advance_date', 'Date given', 'date', REQ), F('amount', 'Amount (INR)', 'money', REQ), F('remarks', 'Remarks'),
+    F('purpose', 'Purpose', 'text', REQ), F('instalment', 'Recovery per payroll (INR)', 'money', REQ)],
     note: 'Recorded as an advance, never as wages. Approved by the MD (P7); recovered in each payroll by the instalment set here, never more than the balance.' });
   add('PY-REC', { label: 'Advance recovery', sheet: 'ADVANCE_RECOVERIES', title: 'advance_ref', systemOnly: true, fields: [F('advance_ref', 'Advance', 'text'), F('employee', 'Employee', 'text'), F('run_ref', 'Payroll run', 'text'), F('amount', 'Recovered (INR)', 'money')],
     note: 'Written by an approved payroll run; never typed by hand.' });
@@ -207,10 +208,10 @@ var MODULES = (function () {
 
   // ---------- 07 Safety ----------
   add('SF-PTW', { label: 'JTRWF permit register', sheet: 'JTRWF_PERMITS', title: 'jtrwf_permit_no', fields: [
-    F('jtrwf_permit_no', 'JTRWF permit number', 'text', REQ), F('permit_type', 'Permit type, exactly as printed on the JTRWF permit', 'text', REQ), F('scan_link', 'Scan of the permit (Drive link)'),
+    F('jtrwf_permit_no', 'JTRWF permit number', 'text', REQ), F('scan_link', 'Scan of the permit (Drive link)'),
     F('wo_ref', 'Work order'), F('area', 'Area', 'select', req({ options: AREAS })),
     F('valid_from', 'Valid from (as on the permit)', 'datetime', REQ), F('valid_to', 'Valid to (as on the permit)', 'datetime', REQ),
-    F('approvals', 'Approvals, exactly as signed on the permit (name and role, in order)', 'textarea', REQ)],
+    F('permit_type', 'Permit type, exactly as printed on the JTRWF permit', 'text', REQ), F('approvals', 'Approvals, exactly as signed on the permit (name and role, in order)', 'textarea', REQ)],
     note: 'Records permits issued by JTRWF, copied exactly from the permit. BALSONS issues no permits and adds no types or levels (P4, 20 Dec 2026).', handovers: [{ code: 'H12', to: 'OP', on: ['submit'] }] });
   add('SF-JSA', { label: 'Job safety analysis', sheet: 'JSA', title: 'job', fields: [F('job', 'Job', 'text', REQ), F('wo_ref', 'Work order'), F('hazards', 'Hazards', 'textarea', REQ), F('controls', 'Controls', 'textarea', REQ)] });
   add('SF-TBT', { label: 'Toolbox talk', sheet: 'TOOLBOX_TALKS', title: 'topic', fields: [F('topic', 'Topic', 'text', REQ), F('area', 'Area', 'select', { options: AREAS }), F('conducted_by', 'Conducted by', 'text', REQ)],
