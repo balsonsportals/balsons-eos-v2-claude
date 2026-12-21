@@ -104,3 +104,21 @@ test('portal managers (21 Dec 2026): MGR.<PORTAL> sign-in names, random temporar
   assert.ok(!JSON.stringify(e.store.table('AUDIT_LOG').all()).includes(gate.tempPin), 'no PIN in the audit trail');
   assert.strictEqual(e.call('admin.user.create', { name: 'Another', role: 'GATE_MGR', tempPin: '739152', login: 'MGR.GATE' }, a.token).error.code, 'LOGIN_TAKEN');
 });
+
+test('TEST reset to two users: Admin + Payroll approver stay; others disabled, signed out, sign-in names freed; managers can be created again with new User IDs', () => {
+  const e = makeEnv(); const a = withAdmin(e); const A = e.ctx.Auth;
+  const pr = A.createUser(null, { name: 'Pramod Muley', role: 'PAYROLL_APPROVER', tempPin: '352718' });
+  const first = e.call('admin.user.createManagers', { confirm: true }, a.token).data;
+  const gate = first.find(m => m.login === 'MGR.GATE'); const s = A.login('MGR.GATE', gate.tempPin);
+  assert.strictEqual(e.call('admin.user.resetToCore', { confirm: 'yes' }, a.token).error.code, 'CONFIRM_REQUIRED');
+  const r = e.call('admin.user.resetToCore', { confirm: 'reset users' }, a.token); assert.ok(r.ok, JSON.stringify(r.error));
+  assert.deepStrictEqual(r.data.kept.map(k => k.uid).sort(), [a.user ? a.user.uid : 'BHLS-USR-0001', pr.uid].sort());
+  assert.strictEqual(r.data.disabled.length, 7); assert.ok(r.data.disabled.some(d => d.login === 'MGR.GATE'));
+  const users = A.listUsers(); assert.strictEqual(users.filter(u => u.status === 'ACTIVE').length, 2); assert.strictEqual(users.length, 9, 'nothing deleted');
+  assert.strictEqual(e.call('auth.me', {}, s.token).ok, false, 'the old manager session has ended');
+  assert.strictEqual(code(() => A.login('MGR.GATE', gate.tempPin)), code(() => A.login('NOSUCH.USER', '111111')), 'the old sign-in name no longer works');
+  const again = e.call('admin.user.createManagers', { confirm: true }, a.token).data;
+  assert.ok(again.every(m => !m.skipped && m.tempPin.length === 6)); assert.ok(again.every(m => !first.some(f => f.uid === m.uid)), 'User IDs are never reused');
+  assert.strictEqual(e.call('admin.user.resetToCore', { confirm: 'RESET USERS' }, A.login(pr.uid, '352718').token).ok, false, 'not for non-Admins');
+  e.ctx.Platform.setProp('ENV', 'PROD'); assert.strictEqual(e.call('admin.user.resetToCore', { confirm: 'RESET USERS' }, a.token).error.code, 'ENV_NOT_TEST');
+});

@@ -173,6 +173,26 @@ var Auth = (function () {
       return { uid: uid, mustChangePin: true };
     });
   }
+  /** TEST only (owner 21 Dec 2026): back to two users before the TEST script, the Admin doing this and the Payroll approver(s).
+   *  Everyone else is disabled, signed out and their sign-in name freed so it can be given again. Nothing is deleted and User IDs
+   *  are never reused; the audit history records who was disabled and which sign-in name they had. */
+  function resetToCore(ctx, d) {
+    assertTestEnvironment();
+    if (ctx.user.role !== 'ADMIN') fail('FORBIDDEN', 'Only Admin can do this', 403);
+    if (String((d && d.confirm) || '').trim().toUpperCase() !== 'RESET USERS') fail('CONFIRM_REQUIRED', 'Type RESET USERS to confirm', 400);
+    return Platform.withLock(function () {
+      var t = Platform.store().table('USERS'), kept = [], done = [];
+      t.all().forEach(function (u) {
+        if (u.id === ctx.user.id || (u.role === 'PAYROLL_APPROVER' && u.status === 'ACTIVE')) { kept.push(publicUser(u)); return; }
+        if (u.status === 'DISABLED' && !u.login) return;
+        t.update(u.id, { status: 'DISABLED', login: '', rowVersion: Number(u.rowVersion) + 1 });
+        revokeSessionsLocked(u.id, 'DISABLED');
+        done.push({ uid: u.uid, name: u.name, role: u.role, login: u.login || '' });
+      });
+      Audit.appendLocked({ actor: ctx.user.uid, role: ctx.user.role, action: 'admin.user.resetToCore', entity: 'USER', detail: { kept: kept.map(function (k) { return k.uid; }), disabled: done } });
+      return { kept: kept, disabled: done };
+    });
+  }
   function listUsers() { return Platform.store().table('USERS').all().map(publicUser); }
   /** Emergency Control: end every open session; everyone signs in again. Returns how many were ended. */
   function revokeAllSessionsLocked(reason) {
@@ -180,5 +200,5 @@ var Auth = (function () {
     open.forEach(function (s) { t.update(s.id, { revokedAt: now, revokeReason: reason }); });
     return open.length;
   }
-  return { createManagers: createManagers, revokeAllSessionsLocked: revokeAllSessionsLocked, createUser: createUser, createUserLocked: createUserLocked, login: login, resolve: resolve, logout: logout, changePin: changePin, setStatus: setStatus, resetPin: resetPin, listUsers: listUsers, randomPin: randomPin, checkPinRules: checkPinRules, publicUser: publicUser };
+  return { resetToCore: resetToCore, createManagers: createManagers, revokeAllSessionsLocked: revokeAllSessionsLocked, createUser: createUser, createUserLocked: createUserLocked, login: login, resolve: resolve, logout: logout, changePin: changePin, setStatus: setStatus, resetPin: resetPin, listUsers: listUsers, randomPin: randomPin, checkPinRules: checkPinRules, publicUser: publicUser };
 })();

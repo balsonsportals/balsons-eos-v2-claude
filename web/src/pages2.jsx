@@ -18,6 +18,14 @@ export function Users({ api, token, me }) {
   const loginRoles = (roles.data ? roles.data.roles : []).filter(r => !r.waiting);
   const [made, setMade] = useState(null);
   const [mgrConfirm, setMgrConfirm] = useState(false);
+  const [showOff, setShowOff] = useState(false); const [resetText, setResetText] = useState('');
+  async function resetUsers() {
+    setErr(''); setNote('');
+    try { const r = await api.call('admin.user.resetToCore', { confirm: resetText }, token, idem()); setResetText(''); setMade(null); list.reload();
+      setNote(r.disabled.length + ' user(s) disabled and signed out; sign-in names freed. Still active: ' + r.kept.map(k => k.name + ' (' + k.uid + ')').join(', ') + '. Now create the portal managers.'); }
+    catch (e) { setErr(friendly(e)); }
+  }
+  const rows = (list.data || []).filter(u => showOff || u.status === 'ACTIVE'), off = (list.data || []).length - (list.data || []).filter(u => u.status === 'ACTIVE').length;
   async function createManagers() {
     setErr(''); setNote('');
     try { setMade(await api.call('admin.user.createManagers', { confirm: true }, token, idem())); setMgrConfirm(false); list.reload(); }
@@ -43,10 +51,17 @@ export function Users({ api, token, me }) {
           : <><label className="check"><input type="checkbox" checked={mgrConfirm} onChange={e => setMgrConfirm(e.target.checked)} /> Create the portal managers that do not exist yet</label>
             <div className="form-actions"><button className="btn primary" disabled={!mgrConfirm} onClick={createManagers}>Create portal managers</button></div></>}
       </div>
+      <div className="panel">
+        <h3>TEST only: back to two users</h3>
+        <p className="muted sm">Keeps you and the Payroll approver. Every other user is disabled, signed out and their sign-in name (MGR.GATE…) freed so the portal managers can be created again. Nothing is deleted; User IDs are never reused, so new users get the next numbers. Type RESET USERS to confirm.</p>
+        <div className="form-actions"><input className="text" value={resetText} onChange={e => setResetText(e.target.value)} placeholder="RESET USERS" aria-label="Type RESET USERS to confirm" />
+          <button className="btn danger" disabled={resetText.trim().toUpperCase() !== 'RESET USERS'} onClick={resetUsers}>Reset users</button></div>
+      </div>
       {form ? <UserForm api={api} token={token} form={form} setForm={setForm} roles={loginRoles} waiting={(roles.data ? roles.data.roles : []).filter(r => r.waiting)} onDone={(m) => { setForm(null); setNote(m); list.reload(); }} /> : null}
       {reset ? <ResetForm api={api} token={token} user={reset} onClose={() => setReset(null)} onDone={(m) => { setReset(null); setNote(m); list.reload(); }} /> : null}
       <Status loading={list.loading && !list.data} error={list.error} />
-      <Table rows={list.data} cols={[
+      {off ? <label className="check"><input type="checkbox" checked={showOff} onChange={e => setShowOff(e.target.checked)} /> Show {off} disabled user(s)</label> : null}
+      <Table rows={list.data ? rows : null} cols={[
         { k: 'uid', h: 'User ID' }, { k: 'login', h: 'Sign-in name' }, { k: 'name', h: 'Name' }, { k: 'role', h: 'Role', r: (u) => ROLE_NAME[u.role] || u.role },
         { k: 'status', h: 'Status', r: (u) => <Badge kind={u.status === 'ACTIVE' ? 'good' : 'bad'}>{u.status === 'ACTIVE' ? 'Active' : 'Disabled'}</Badge> },
         { k: 'mustChangePin', h: 'PIN', r: (u) => u.mustChangePin ? <Badge kind="warn">Must change at next sign-in</Badge> : 'Set by the user' },
