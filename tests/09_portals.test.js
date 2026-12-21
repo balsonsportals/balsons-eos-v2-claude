@@ -85,7 +85,7 @@ test('Store: GRN from the Gate material inward (H03), stock, issue limits, inspe
   const { e, gt, st, pu } = setup();
   const min = make(gt, 'GT-MIN', { party: 'Steel Co', po_ref: 'BHLS-PU-PO-0009' }, [{ description: 'Shackle 10T', qty: '10', unit: 'nos' }]);
   const inbox = ok(st('inbox.list', { portal: 'ST' })); const h03 = inbox.find(x => x.code === 'H03'); assert.ok(h03); assert.strictEqual(h03.status, 'WAITING'); assert.strictEqual(h03.payload.lines[0].qty, '10');
-  const item = make(st, 'ITM', { name: 'Shackle 10T', category: 'LF Lifting Equipment', unit: 'nos', min_stock: '5' });
+  const item = make(st, 'ITM', { name: 'Shackle 10T', category: 'LF Lifting & Rigging Equipment', unit: 'nos', min_stock: '5' });
   const grnD = ok(st('rec.save', { module: 'ST-GRN', sourceEvent: h03.eventId, data: { gate_ref: min.docNo, po_ref: 'BHLS-PU-PO-0009', party: 'Steel Co' }, lines: [{ item: item.docNo, qty_received: '10', qty_accepted: '8' }] }));
   ok(st('rec.submit', { module: 'ST-GRN', uid: grnD.uid, rowVersion: grnD.rowVersion }));
   assert.strictEqual(ok(st('inbox.list', { portal: 'ST' })).find(x => x.eventId === h03.eventId).status, 'ACCEPTED');
@@ -138,7 +138,7 @@ test('Operations: only people inside and cleared, and only inspected equipment, 
   assert.strictEqual(code(op('rec.submit', { module: 'OP-ED', uid: ed.uid, rowVersion: ed.rowVersion })), 'NO_INSPECTION');
   const mr = make(op, 'OP-MR', { wo_ref: wo.docNo }, [{ item: 'Shackle', qty: '2' }]);
   const h10 = ok(st('inbox.list', { portal: 'ST' })).find(x => x.code === 'H10'); assert.strictEqual(h10.payload.mrRef, mr.docNo);
-  const it = make(st, 'ITM', { name: 'Shackle', category: 'LF Lifting Equipment', unit: 'nos' });
+  const it = make(st, 'ITM', { name: 'Shackle', category: 'LF Lifting & Rigging Equipment', unit: 'nos' });
   make(st, 'ST-GRN', { gate_ref: 'BHLS-GT-MIN-0001', party: 'X' }, [{ item: it.docNo, qty_received: '5', qty_accepted: '5' }]);
   const iss = ok(st('rec.save', { module: 'ST-ISS', sourceEvent: h10.eventId, data: { issued_to: 'BHLS-EMP-0001', mr_ref: mr.docNo, work_order: wo.docNo }, lines: [{ item: it.docNo, qty: '2' }] }));
   ok(st('rec.submit', { module: 'ST-ISS', uid: iss.uid, rowVersion: iss.rowVersion }));
@@ -176,7 +176,7 @@ test('Emergency Control: pausing a portal stops saving there only; reading conti
 
 test('MD approves own-made records never (maker-checker); outward challan: approved by MD -> Gate lets material out (H04), stock goes down', () => {
   const { e, st, gt } = setup(); const adm = e.adminCall;
-  const it = make(st, 'ITM', { name: 'Web sling 10T', category: 'LF Lifting Equipment', unit: 'nos' });
+  const it = make(st, 'ITM', { name: 'Web sling 10T', category: 'LF Lifting & Rigging Equipment', unit: 'nos' });
   make(st, 'ST-GRN', { gate_ref: 'BHLS-GT-MIN-0001', party: 'X' }, [{ item: it.docNo, qty_received: '6', qty_accepted: '6' }]);
   const chl = make(st, 'ST-CHL', { party: 'JTRWFPL', vehicle_no: 'OD02ZT4455', kind: 'RETURNABLE', expected_back: '2027-01-15', purpose: 'Job work' }, [{ item: it.docNo, description: 'Web sling 10T 6m', unit: 'NOS', qty: '4' }]);
   assert.strictEqual(chl.state, 'PENDING_APPROVAL');
@@ -199,9 +199,9 @@ test('MD approves own-made records never (maker-checker); outward challan: appro
 
 test('tools (P3): the list loads with IDs kept exactly and quantity 0; issue, return, missing; dossier shows a tool and a person across portals', () => {
   const { e, st, hr, gt, sf } = setup(); const adm = e.adminCall;
-  const r = ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Wire rope sling 20T x 6M', category: 'LF' }, { tool_id: 'bhls-pt-0007', name: 'Angle grinder', category: 'Power Tools' }, { tool_id: 'X-1', name: 'Bad', category: 'CB' }] }));
+  const r = ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Wire rope sling 20T x 6M', category: 'LF' }, { tool_id: 'bhls-pt-0007', name: 'Angle grinder', category: 'Power Tools & Equipment' }, { tool_id: 'X-1', name: 'Bad', category: 'CB' }] }));
   assert.strictEqual(r.created, 0); assert.strictEqual(r.refused.length, 1, 'nothing loads while a row is refused');
-  const r2 = ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Wire rope sling 20T x 6M', category: 'LF' }, { tool_id: 'bhls-pt-0007', name: 'Angle grinder', category: 'Power Tools' }] }));
+  const r2 = ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Wire rope sling 20T x 6M', category: 'LF' }, { tool_id: 'bhls-pt-0007', name: 'Angle grinder', category: 'Power Tools & Equipment' }] }));
   assert.strictEqual(r2.created, 2); assert.strictEqual(ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'x', category: 'LF' }] })).skipped, 1);
   const tools = ok(st('rec.list', { module: 'TOOL' })); assert.deepStrictEqual(tools.map(t => t.docNo).sort(), ['BHLS-LF-0001', 'BHLS-PT-0007']); assert.ok(tools.every(t => t.data.qty === '0'));
   make(hr, 'EMP', EMP);
@@ -211,7 +211,7 @@ test('tools (P3): the list loads with IDs kept exactly and quantity 0; issue, re
   assert.strictEqual(ok(st('store.tools')).find(t => t.tool === 'BHLS-LF-0001').status, 'ISSUED');
   make(st, 'ST-TRN', { issue_ref: iss.docNo, returned_by: 'BHLS-EMP-0001', condition: 'MISSING' });
   assert.strictEqual(ok(st('store.tools')).find(t => t.tool === 'BHLS-LF-0001').status, 'MISSING');
-  assert.strictEqual(code(st('rec.save', { module: 'TOOL', data: { tool_id: 'BHLS-LF-0001', name: 'dup', category: 'LF Lifting Equipment' } })), 'DUPLICATE_ID');
+  assert.strictEqual(code(st('rec.save', { module: 'TOOL', data: { tool_id: 'BHLS-LF-0001', name: 'dup', category: 'LF Lifting & Rigging Equipment' } })), 'DUPLICATE_ID');
   const ds = ok(adm('dossier.get', { id: 'BHLS-LF-0001' })); assert.strictEqual(ds.subject.module, 'TOOL'); assert.strictEqual(ds.related.length, 2); assert.strictEqual(ds.tool.status, 'MISSING');
   make(sf, 'SF-TRN', { person: 'BHLS-EMP-0001', training: 'Induction', gate_clearance: true, valid_to: '2027-06-30' }); make(gt, 'GT-IN', { person: 'BHLS-EMP-0001' });
   const dp = ok(adm('dossier.get', { id: 'BHLS-EMP-0001' })); assert.strictEqual(dp.subject.module, 'EMP'); assert.ok(dp.related.some(x => x.portal === 'GT') && dp.related.some(x => x.portal === 'ST') && dp.related.some(x => x.portal === 'SF')); assert.strictEqual(dp.gate.inside, true);
@@ -271,4 +271,14 @@ test('payroll daily wage: locked wage slip layout; 24 days + 1 paid holiday at 6
   const o = ok(py('py.preview', { month: '2026-11', category: 'DAILY_WAGE_EMPLOYEE' })).lines[0];
   assert.strictEqual(o.days.worked, 24); assert.strictEqual(o.days.otHours, 0);
   assert.strictEqual(o.gross, 16250); assert.ok(!o.deductions.some(x => /Provident|ESIC/.test(x.name)));
+});
+
+test('the owner\'s 264-tool load file (21 Dec 2026) loads whole: 264 tools, IDs kept, quantity 0, every category recognised', () => {
+  const { st } = setup(); const fs = require('fs');
+  const p = require('path').join(__dirname, 'fixtures', 'tools-264.csv');
+  const lines = fs.readFileSync(p, 'utf8').trim().split(/\r?\n/), head = lines[0].split(',');
+  const parse = (l) => { const out = []; let c = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(c); c = ''; } else c += ch; } out.push(c); return out; };
+  const rows = lines.slice(1).map(l => { const v = parse(l), o = {}; head.forEach((h, i) => { o[h] = v[i] || ''; }); return o; });
+  const r = ok(st('store.importTools', { rows })); assert.strictEqual(r.refused.length, 0, JSON.stringify(r.refused.slice(0, 3))); assert.strictEqual(r.created, 264);
+  const tools = ok(st('store.tools')); assert.strictEqual(tools.length, 264); assert.ok(tools.every(t => t.qty === '0' && t.status === 'AVAILABLE'));
 });

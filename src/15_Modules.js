@@ -7,7 +7,8 @@
  * Each portal has its own workbook (document 05: "8 Sheets workspaces with one sheet per record type").
  */
 var AREAS = ['Wheel Forging Line', 'Axle Forging Line', 'Machine Shop - FFG Axle', 'Machine Shop - FFG/MAG', 'Machine Shop - Gantry Operations', 'Die Shop'];   // R2: never merged
-var STORE_CATEGORIES = ['LF Lifting Equipment', 'PT Power Tools', 'MT Measuring Tools', 'HF Hydraulic Tools', 'CC Cutting Tools', 'ELE Electrical Tools', 'SF Safety Equipment', 'HT Hand Tools'];   // R2; ELE never CB
+// Codes from R2 (ELE never CB); names as on BALSONS' own master tools list (Dec 2026) and the v1.0 category master, owner's sheet of 21 Dec 2026
+var STORE_CATEGORIES = ['LF Lifting & Rigging Equipment', 'PT Power Tools & Equipment', 'MT Measuring & Testing Instruments', 'HF Hardware & Fasteners', 'CC Consumables & Chemicals', 'ELE Electrical - Cables & Connectivity', 'SF Safety & Consumables', 'HT Hand Tools'];
 var PAY_CATEGORIES = ['MONTHLY_EMPLOYEE', 'DAILY_WAGE_EMPLOYEE'];   // R2
 var ROLE_PORTAL = { PAYROLL_APPROVER: 'PY', GATE_MGR: 'GT', HR_MGR: 'HR', PAYROLL_MGR: 'PY', STORE_MGR: 'ST', PURCHASE_MGR: 'PU', OPS_MGR: 'OP', SAFETY_MGR: 'SF' };
 var PORTAL_TITLE = { AD: 'Admin / Master Control', GT: 'Gate Entry', HR: 'HR', PY: 'Payroll', ST: 'Store', PU: 'Purchase', OP: 'Operations', SF: 'Safety' };

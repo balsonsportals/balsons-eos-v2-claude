@@ -1,0 +1,265 @@
+tool_id,name,category,capacity,location,remarks
+BHLS-ELE-0001,"construction site power distributor 16A-230V, 16A-400V, 32A-400V",ELE,,,Master list Sr. No 1; Cables & Connectivity; required 2 piece
+BHLS-ELE-0002,halogen spotlights,ELE,,,Master list Sr. No 2; Cables & Connectivity; required 4 piece
+BHLS-ELE-0003,Cable drum connection,ELE,,,Master list Sr. No 3; Cables & Connectivity; required 1 piece/nos/set
+BHLS-ELE-0004,Extension cord / Extension cable,ELE,,,Master list Sr. No 4; Cables & Connectivity; required 1 piece/nos/set
+BHLS-ELE-0005,Ferrule and ring cable pliers,ELE,,,Master list Sr. No 5; Cables & Connectivity; required 2 piece/nos/set
+BHLS-ELE-0006,Automatic wire stripper,ELE,,,Master list Sr. No 6; Cables & Connectivity; required 1 piece/nos/set
+BHLS-HF-0001,Pneumatic screw driver,HF,,,Master list Sr. No 7; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-ELE-0007,extension cables 15m long 230V,ELE,,,Master list Sr. No 8; Cables & Connectivity; required 1 piece/nos/set
+BHLS-ELE-0008,extension cables 15m long 16A-400V,ELE,,,Master list Sr. No 9; Cables & Connectivity; required 1 piece/nos/set
+BHLS-ELE-0009,extension cable 15m long 32A-400V,ELE,,,Master list Sr. No 10; Cables & Connectivity; required 1 piece/nos/set
+BHLS-ELE-0010,unwinding device for cables,ELE,,,Master list Sr. No 11; Cables & Connectivity; required 1 piece/nos/set
+BHLS-MT-0001,Levelling instrument,MT,,,Master list Sr. No 12; Measuring & Testing Instruments; required 1 pc
+BHLS-MT-0002,Precision water level,MT,0.05mm/m,,Master list Sr. No 13; Measuring & Testing Instruments; required 1 pc
+BHLS-MT-0003,frame spirit level 0.10mm,MT,,,Master list Sr. No 14; Measuring & Testing Instruments; required 1 piece
+BHLS-MT-0004,frame spirit level 0.02mm,MT,,,Master list Sr. No 15; Measuring & Testing Instruments; required 1 piece
+BHLS-MT-0005,leveling device + tripod + measuring rod,MT,,,Master list Sr. No 16; Measuring & Testing Instruments; required 1 piece
+BHLS-MT-0006,digital calipers,MT,,,Master list Sr. No 17; Measuring & Testing Instruments; required 2 piece
+BHLS-MT-0007,digital depth gauge 30mm,MT,,,Master list Sr. No 18; Measuring & Testing Instruments; required 1 piece
+BHLS-MT-0008,caliper,MT,,,Master list Sr. No 19; Measuring & Testing Instruments; required 2 piece
+BHLS-MT-0009,VDE/PE measuring device for measuring and testing the protective conductors (HT Instruments COMBI420),MT,,,Master list Sr. No 20; Measuring & Testing Instruments; required 1 piece
+BHLS-MT-0010,Cross line laser,MT,,,Master list Sr. No 21; Measuring & Testing Instruments; required 1 piece
+BHLS-MT-0011,Fluke MM3 measuring & Testing device,MT,,,Master list Sr. No 22; Measuring & Testing Instruments; required 1 piece
+BHLS-MT-0012,Clamp ammeter for multimeter 'Benning CC1',MT,,,Master list Sr. No 23; Measuring & Testing Instruments; required 1 piece
+BHLS-MT-0013,voltage tester Duspol-S,MT,,,Master list Sr. No 24; Measuring & Testing; required 1 piece/nos/set
+BHLS-CC-0001,Loctite 243,CC,,,Master list Sr. No 25; Consumables & Chemicals; required 2000 ml
+BHLS-CC-0002,cleaning solvent,CC,,,Master list Sr. No 26; Consumables & Chemicals; required 200 Liter
+BHLS-CC-0003,rust protection oil,CC,,,Master list Sr. No 27; Consumables & Chemicals; required 20 Liter
+BHLS-CC-0004,roll plastic foil to protect the floor,CC,,,Master list Sr. No 28; Consumables & Chemicals; required 2 Rolen
+BHLS-CC-0005,Molykote for assembling tie rods,CC,,,Master list Sr. No 29; Consumables & Chemical; required 2 Kg
+BHLS-CC-0006,cleaning rags,CC,,,Master list Sr. No 30; Consumables & Chemical; required 200 Kg
+BHLS-PT-0001,Chemical injection anchor,PT,,,Master list Sr. No 31; HIlTI; required 5 pc
+BHLS-PT-0002,Cartridge holder,PT,HIT-CR 500,,Master list Sr. No 32; HILTI; required 1 pc
+BHLS-PT-0003,Dispenser,PT,HDM 500 sca #2005641,,Master list Sr. No 33; HILTI; required 1 pc
+BHLS-PT-0004,Hilti hammer drill,PT,,,Master list Sr. No 34; Hilti; required 1 piece/nos/set
+BHLS-LF-0001,Round sling,LF,3000kg / 5 meters long,,Master list Sr. No 35; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0002,Chain hoist,LF,1 Ton 3Mtr,,Master list Sr. No 36; Lifting & Rigging Equipment; required 2 pc
+BHLS-LF-0003,Car jack,LF,10 tons,,Master list Sr. No 37; Lifting & Rigging Equipment; required 1 pc
+BHLS-LF-0004,Shackle,LF,20 tons,,Master list Sr. No 38; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0005,Sling Ropes,LF,5m long / 20 tons,,Master list Sr. No 39; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0006,Manual chain hoist,LF,2000 kg,,Master list Sr. No 40; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0007,Hydraulic jack,LF,6 tons,,Master list Sr. No 41; Lifting & Rigging Equipment; required 2 pc
+BHLS-LF-0008,Chain hoist,LF,5 ton 3M,,Master list Sr. No 42; Lifting & Rigging Equipment; required 3 pc
+BHLS-LF-0009,Chain hoist,LF,3 ton 3M,,Master list Sr. No 43; Lifting & Rigging Equipment; required 3 pc
+BHLS-LF-0010,Crosby shackles,LF,3.25 ton,,Master list Sr. No 44; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0011,Crosby shackles,LF,4.75 ton,,Master list Sr. No 45; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0012,Crosby shackles,LF,8.50 ton,,Master list Sr. No 46; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0013,Nylon slings,LF,DIN/EN 1492-2 2to x 2000,,Master list Sr. No 47; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0014,Nylon slings,LF,DIN/EN 1492-2 2to x 4000,,Master list Sr. No 48; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0015,Nylon slings,LF,DIN/EN 1492-2 4to x 4000,,Master list Sr. No 49; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0016,Nylon slings,LF,DIN/EN 1492-2 6to x 4000,,Master list Sr. No 50; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0017,Round slings,LF,DIN/EN 1492-2 2 ton 1m,,Master list Sr. No 51; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0018,Hydraulic auxiliary unit (min. 300bar // oil capacity approx. 200 liters),LF,,,Master list Sr. No 52; Lifting & Rigging Equipment; required 1 piece
+BHLS-LF-0019,2x scissor lift table 9m,LF,,,Master list Sr. No 53; Lifting & Rigging Equipment; required 2 piece
+BHLS-LF-0020,"8,5 ton",LF,SLING WIRE,,Master list Sr. No 54; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0021,12 ton,LF,SLING WIRE,,Master list Sr. No 55; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0022,17 ton,LF,SLING WIRE,,Master list Sr. No 56; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0023,25 ton,LF,SLING WIRE,,Master list Sr. No 57; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0024,35 ton,LF,SLING WIRE,,Master list Sr. No 58; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0025,55 ton,LF,SLING WIRE,,Master list Sr. No 59; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0026,2 to 2m,LF,SLING ROPE,,Master list Sr. No 60; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0027,2 to 4m,LF,SLING ROPE,,Master list Sr. No 61; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0028,3 to 3m,LF,SLING ROPE,,Master list Sr. No 62; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0029,4 to 4m,LF,SLING ROPE,,Master list Sr. No 63; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0030,6 to 4m,LF,SLING ROPE,,Master list Sr. No 64; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0031,12 to 3m,LF,SLING ROPE,,Master list Sr. No 65; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0032,20 to 3m,LF,SLING ROPE,,Master list Sr. No 66; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0033,10 to 4m,LF,SLING ROPE,,Master list Sr. No 67; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0034,50 to 4m,LF,SLING ROPE,,Master list Sr. No 68; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0035,20 to 8m,LF,SLING ROPE,,Master list Sr. No 69; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0036,step ladder 2m,LF,,,Master list Sr. No 70; Lifting & Rigging Equipment; required 2 piece
+BHLS-LF-0037,step ladder 4m,LF,,,Master list Sr. No 71; Lifting & Rigging Equipment; required 2 piece
+BHLS-LF-0038,step ladder 6m,LF,,,Master list Sr. No 72; Lifting & Rigging Equipment; required 1 piece
+BHLS-LF-0039,Nylon slings DIN/EN 1492-2,LF,10 ton 4 mtr,,Master list Sr. No 73; Lifting & Rigging Equipment; required 4 piece
+BHLS-LF-0040,Round sling,LF,10ton / 5 meters long,,Master list Sr. No 74; Lifting & Rigging Equipment; required 4 pc
+BHLS-LF-0041,Round sling,LF,5ton / 5 meters long,,Master list Sr. No 75; Lifting & Rigging Equipment; required 4 pc
+BHLS-PT-0005,industrial vacuum cleaner,PT,,,Master list Sr. No 76; Power Tools & Equipment; required 1 piece
+BHLS-PT-0006,hot air gun,PT,,,Master list Sr. No 77; Power Tools & Equipment; required 1 piece
+BHLS-ELE-0011,Power Distribution 4 way / 6 way,ELE,Power Distribution,,Master list Sr. No 78; Cables & Connectivity; required 1 piece/nos/set
+BHLS-PT-0007,E-welding machine 400 AMP,PT,E-welding machine,,Master list Sr. No 79; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0008,E-welding machine 300 AMP & 200 AMP,PT,E-welding machine,,Master list Sr. No 80; Power Tools & Equipment; required 2 piece/nos/set
+BHLS-PT-0009,WIG welding machine 400 Amp,PT,WIG welding machine,,Master list Sr. No 81; Power Tools & Equipment; required 2 piece/nos/set
+BHLS-PT-0010,Accessories for welding machines,PT,,,Master list Sr. No 82; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0011,Hand-drilling machine,PT,,,Master list Sr. No 83; Power Tools & Equipment; required 3 piece/nos/set
+BHLS-PT-0012,Hand-drilling machine heavy duty,PT,Hand-drilling machine,,Master list Sr. No 84; Power Tools & Equipment; required 3 piece/nos/set
+BHLS-PT-0013,Twist drill for hand drilling machine,PT,,,Master list Sr. No 85; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0014,Impact drill + drill,PT,,,Master list Sr. No 86; Power Tools & Equipment; required 2 piece/nos/set
+BHLS-PT-0015,Angle grinder,PT,,,Master list Sr. No 87; Power Tools & Equipment; required 4 piece/nos/set
+BHLS-PT-0016,Pipe bending machine,PT,,,Master list Sr. No 88; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0017,Hammer drill,PT,,,Master list Sr. No 89; Power Tools & Equipment; required 4 piece/nos/set
+BHLS-PT-0018,Stone drill SDS holder,PT,,,Master list Sr. No 90; Power Tools & Equipment; required 2 piece/nos/set
+BHLS-PT-0019,Cordless screwdriver,PT,,,Master list Sr. No 91; Power Tools & Equipment; required 3 piece/nos/set
+BHLS-PT-0020,Long tip drill driver,PT,,,Master list Sr. No 92; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0021,Electrical mandrel bending machine,PT,,,Master list Sr. No 93; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0022,inert gas welding machine (min. 250A),PT,,,Master list Sr. No 94; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0023,"bending machine for pipes with diameters ÃË 20x3mm, ÃË 25x4mm, ÃË 30x5mm, ÃË 38x6mm, ÃË 42x3mm",PT,,,Master list Sr. No 95; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0024,electric band saw for cutting hydraulic pipes up to a diameter of 350mm max.,PT,,,Master list Sr. No 96; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0025,drilling machine up to a diameter of ÃË10mm to 13 mm,PT,drilling machine up to a diameter of ÃË10mm,,Master list Sr. No 97; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0026,magnetic drill up to ÃË20mm including drill set,PT,,,Master list Sr. No 98; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0027,"impact drill + drill 10,12,14,16,18,25",PT,,,Master list Sr. No 99; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0028,jigsaw,PT,,,Master list Sr. No 100; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-HF-0002,Socket Wrench,HF,5.5mm- 13mm,,Master list Sr. No 101; Hardware & Fasteners; required 1 pc
+BHLS-HF-0003,Locksmith's hammer,HF,"300g, 400 grams, 1kg",,Master list Sr. No 102; Hardware & Fasteners; required 3 each pc
+BHLS-HF-0004,Nozzle pliers,HF,box,,Master list Sr. No 103; Hardware & Fasteners; required 1 pc
+BHLS-HF-0005,Double open end wrench,HF,"10 to 32,",,Master list Sr. No 104; Hardware & Fasteners; required 5 pc
+BHLS-HF-0006,Double open end wrench,HF,32 to 60,,Master list Sr. No 105; Hardware & Fasteners; required 3 pc
+BHLS-HF-0007,Ring-spanner offset,HF,"10 to 32,",,Master list Sr. No 106; Hardware & Fasteners; required 5 pc
+BHLS-HF-0008,Ring-spanner offset,HF,32 to 46,,Master list Sr. No 107; Hardware & Fasteners; required 3 pc
+BHLS-HF-0009,Allen key ball head long size,HF,SW1.5/2/2.5/3/4/5/6/8/10 DIN 911,,Master list Sr. No 108; Hardware & Fasteners; required box set
+BHLS-HF-0010,Allen key long size,HF,SW 12 DIN 911,,Master list Sr. No 109; Hardware & Fasteners; required 5 pc
+BHLS-HF-0011,Allen key long size,HF,SW 14 DIN 911,,Master list Sr. No 110; Hardware & Fasteners; required 5 pc
+BHLS-HF-0012,Allen key long size,HF,SW 17 DIN 911,,Master list Sr. No 111; Hardware & Fasteners; required 5 pc
+BHLS-HF-0013,Allen key long size,HF,SW 19 DIN 911,,Master list Sr. No 112; Hardware & Fasteners; required 5 pc
+BHLS-HF-0014,Allen key regular size,HF,SW 12 DIN 911,,Master list Sr. No 113; Hardware & Fasteners; required 5 pc
+BHLS-HF-0015,Allen key regular size,HF,SW 14 DIN 911,,Master list Sr. No 114; Hardware & Fasteners; required 5 pc
+BHLS-HF-0016,Allen key regular size,HF,SW 17 DIN 911,,Master list Sr. No 115; Hardware & Fasteners; required 5 pc
+BHLS-HF-0017,Allen key regular size,HF,SW 19 DIN 911,,Master list Sr. No 116; Hardware & Fasteners; required 5 pc
+BHLS-HF-0018,Allen key regular size,HF,SW 22 DIN 911,,Master list Sr. No 117; Hardware & Fasteners; required 5 pc
+BHLS-HF-0019,Water pump pliers,HF,240 mm,,Master list Sr. No 118; Hardware & Fasteners; required 2 pc
+BHLS-HF-0020,TORX allen key set,HF,T09/T10/T15/T20/T25/T27/T30/T40,,Master list Sr. No 119; Hardware & Fasteners; required 2 set
+BHLS-HF-0021,Socket,HF,"SW 12 3/4"" drive shaft for allen bolts",,Master list Sr. No 120; Hardware & Fasteners; required 2 pc
+BHLS-HF-0022,Socket,HF,"SW 14 3/4"" drive shaft for allen bolts",,Master list Sr. No 121; Hardware & Fasteners; required 2 pc
+BHLS-HF-0023,Socket,HF,"SW 17 3/4"" drive shaft for allen bolts",,Master list Sr. No 122; Hardware & Fasteners; required 2 pc
+BHLS-HF-0024,Socket,HF,"SW 19 3/4"" drive shaft for allen bolts",,Master list Sr. No 123; Hardware & Fasteners; required 2 pc
+BHLS-HF-0025,Socket,HF,"SW 19 1"" drive shaft for allen bolts",,Master list Sr. No 124; Hardware & Fasteners; required 2 pc
+BHLS-HF-0026,Socket,HF,"SW 22 1"" drive shaft for allen bolts",,Master list Sr. No 125; Hardware & Fasteners; required 2 pc
+BHLS-HF-0027,Socket,HF,"SW 27 1"" drive shaft for allen bolts",,Master list Sr. No 126; Hardware & Fasteners; required 2 pc
+BHLS-HF-0028,Socket,HF,"SW 32 1"" drive shaft for allen bolts",,Master list Sr. No 127; Hardware & Fasteners; required 2 pc
+BHLS-HF-0029,Socket Key Set,HF,"1/2""",,Master list Sr. No 128; Hardware & Fasteners; required 2 pc
+BHLS-HF-0030,"socket wrench SW 12 to 22 - 3/4"" square drive for cylinder screws with hexagon socket",HF,,,Master list Sr. No 129; Hardware & Fasteners; required 2 piece
+BHLS-HF-0031,"socket wrench SW 19 to 36 1"" square drive for cylinder screws with hexagon socket",HF,,,Master list Sr. No 130; Hardware & Fasteners; required 2 piece
+BHLS-HF-0032,"socket wrench SW 32 to 46 1-1/2"" drive square for cylinder screws with hexagon socket",HF,,,Master list Sr. No 131; Hardware & Fasteners; required 2 piece
+BHLS-HF-0033,"socket wrench SW 10 to 17 - 1/2"" drive square for cylinder screws with hexagon socket",HF,,,Master list Sr. No 132; Hardware & Fasteners; required 2 piece
+BHLS-HF-0034,"socket wrench SW 17 to 22 - 3/4"" drive square for cylinder screws with hexagon socket",HF,,,Master list Sr. No 133; Hardware & Fasteners; required 2 piece
+BHLS-HF-0035,"socket wrench set 1/2""",HF,,,Master list Sr. No 134; Hardware & Fasteners; required 2 piece
+BHLS-HF-0036,double open-ended wrench DIN895 SW 8 to 60,HF,,,Master list Sr. No 135; Hardware & Fasteners; required 5 set
+BHLS-HF-0037,impact ring spanner SW 60,HF,,,Master list Sr. No 136; Hardware & Fasteners; required 1 piece
+BHLS-HF-0038,impact ring spanner SW 65,HF,,,Master list Sr. No 137; Hardware & Fasteners; required 1 piece
+BHLS-HF-0039,impact ring spanner SW 70,HF,,,Master list Sr. No 138; Hardware & Fasteners; required 1 piece
+BHLS-HF-0040,Allen key long SW 24 DIN 911,HF,,,Master list Sr. No 139; Hardware & Fasteners; required 3 piece
+BHLS-HF-0041,Allen key long SW 27 DIN 911,HF,,,Master list Sr. No 140; Hardware & Fasteners; required 3 piece
+BHLS-HF-0042,Allen key long SW 32 DIN 911,HF,,,Master list Sr. No 141; Hardware & Fasteners; required 3 piece
+BHLS-HF-0043,Allen key long SW 36 DIN 911,HF,,,Master list Sr. No 142; Hardware & Fasteners; required 3 piece
+BHLS-HF-0044,Allen key long SW 41 DIN 911,HF,,,Master list Sr. No 143; Hardware & Fasteners; required 3 piece
+BHLS-HF-0045,TORX socket wrench set T09/T10/T15/T20/T25/T27/T,HF,,,Master list Sr. No 144; Hardware & Fasteners; required 3 piece
+BHLS-HF-0046,pump pliers 240mm,HF,,,Master list Sr. No 145; Hardware & Fasteners; required 2 piece
+BHLS-HF-0047,plastic hammer / soft-faced hammer,HF,,,Master list Sr. No 146; Hardware & Fasteners; required 10 piece
+BHLS-HF-0048,sledgehammer 5Kg,HF,,,Master list Sr. No 147; Hardware & Fasteners; required 2 piece
+BHLS-HF-0049,flat chisels 175mm long,HF,,,Master list Sr. No 148; Hardware & Fasteners; required 10 piece
+BHLS-HF-0050,6 piece set of pin punches,HF,,,Master list Sr. No 149; Hardware & Fasteners; required 2 set
+BHLS-HF-0051,"3/4"" Allen key socket 17mm + 19mm + 22mm + 24mm",HF,,,Master list Sr. No 150; Hardware & Fasteners; required 3 set
+BHLS-HF-0052,"Ratchet box 1/2"" with extensions + hexagonal inserts 10mm - 32mm",HF,,,Master list Sr. No 151; Hardware & Fasteners; required 4 set
+BHLS-HF-0053,socket wrench size 5-10mm,HF,,,Master list Sr. No 152; Hardware & Fasteners; required 2 set
+BHLS-HF-0054,multi pliers,HF,,,Master list Sr. No 153; Hardware & Fasteners; required 2 piece
+BHLS-HF-0055,pump pliers,HF,,,Master list Sr. No 154; Hardware & Fasteners; required 2 piece
+BHLS-HF-0056,flat pliers,HF,,,Master list Sr. No 155; Hardware & Fasteners; required 2 piece
+BHLS-HF-0057,needle nose pliers,HF,,,Master list Sr. No 156; Hardware & Fasteners; required 2 piece
+BHLS-HF-0058,"sets of screwdrivers, cross and slotted",HF,,,Master list Sr. No 157; Hardware & Fasteners; required 2 set
+BHLS-HF-0059,screwdriver set,HF,,,Master list Sr. No 158; Hardware & Fasteners; required 1 box
+BHLS-HF-0060,Adjustable tap wrench M4-M12,HF,,,Master list Sr. No 159; Hardware & Fasteners; required 2 piece
+BHLS-HF-0061,Adjustable tap wrench M5-M20,HF,,,Master list Sr. No 160; Hardware & Fasteners; required 2 piece
+BHLS-HF-0062,Ratchet for tap M24,HF,,,Master list Sr. No 161; Hardware & Fasteners; required 2 piece
+BHLS-HF-0063,"hydraulic power wrench 155 - 1131Nm (3/4"" drive shaft) + hydraulic pump and hoses",HF,,,Master list Sr. No 162; Hardware & Fasteners; required 1 piece
+BHLS-HF-0064,"hydraulic power wrench 268 - 1920Nm (3/4"" drive shaft) + hydraulic pump and hoses",HF,,,Master list Sr. No 163; Hardware & Fasteners; required 1 piece
+BHLS-HF-0065,"hydraulic power wrench 629 - 4446Nm (1"" drive shaft) + hydraulic pump and hoses",HF,,,Master list Sr. No 164; Hardware & Fasteners; required 1 piece
+BHLS-HF-0066,"pipe wrench 1""",HF,,,Master list Sr. No 165; Hardware & Fasteners; required 5 piece
+BHLS-HF-0067,"pipe wrench 2""",HF,,,Master list Sr. No 166; Hardware & Fasteners; required 5 piece
+BHLS-HF-0068,Twist drill set,HF,HSS KM25 1-13 in a box,,Master list Sr. No 167; Hardware & Fasteners; required 1 set
+BHLS-HF-0069,Handsaw,HF,300,,Master list Sr. No 168; Hardware & Fasteners; required 2 pc
+BHLS-HF-0070,BI-METAL BLADE,HF,300mm,,Master list Sr. No 169; Hardware & Fasteners; required 1 BOX
+BHLS-HF-0071,tap M4 TO tap 12,HF,,,Master list Sr. No 170; Hardware & Fasteners; required 5 piece
+BHLS-HF-0072,tap M14,HF,,,Master list Sr. No 171; Hardware & Fasteners; required 2 piece
+BHLS-HF-0073,tap M16,HF,,,Master list Sr. No 172; Hardware & Fasteners; required 2 piece
+BHLS-HF-0074,tap M20,HF,,,Master list Sr. No 173; Hardware & Fasteners; required 2 piece
+BHLS-HF-0075,tap M24,HF,,,Master list Sr. No 174; Hardware & Fasteners; required 2 piece
+BHLS-HF-0076,small side cutter,HF,,,Master list Sr. No 175; Hardware & Fasteners; required 5 piece
+BHLS-HF-0077,large side cutter,HF,,,Master list Sr. No 176; Hardware & Fasteners; required 5 piece
+BHLS-HF-0078,tap each M3-M10,HF,,,Master list Sr. No 177; Hardware & Fasteners; required 2 set
+BHLS-HF-0079,Tape measure,HF,3m & 5 m,,Master list Sr. No 178; Hardware & Fasteners; required 1 box
+BHLS-HF-0080,Centesimal grading spirit level,HF,,,Master list Sr. No 179; Hardware & Fasteners; required 5 pc
+BHLS-HF-0081,Spirit level,HF,,,Master list Sr. No 180; Hardware & Fasteners; required 3 pc
+BHLS-HF-0082,Feeler gauge,HF,0.05 - 1.00 MM 702-13,,Master list Sr. No 181; Hardware & Fasteners; required 5 pc
+BHLS-HF-0083,aluminum magnetic spirit level 500mm,HF,,,Master list Sr. No 182; Hardware & Fasteners; required 3 piece
+BHLS-HF-0084,aluminum magnetic spirit level 1000mm,HF,,,Master list Sr. No 183; Hardware & Fasteners; required 2 piece
+BHLS-HF-0085,spirit level 250mm,HF,,,Master list Sr. No 184; Hardware & Fasteners; required 2 piece
+BHLS-HF-0086,Heavy-Duty-Eyebolts M12,HF,,,Master list Sr. No 185; Hardware & Fasteners; required 4 piece
+BHLS-HF-0087,eyebolt M16,HF,,,Master list Sr. No 186; Hardware & Fasteners; required 4 piece
+BHLS-HF-0088,eyebolt M20,HF,,,Master list Sr. No 187; Hardware & Fasteners; required 4 piece
+BHLS-HF-0089,eyebolt M24,HF,,,Master list Sr. No 188; Hardware & Fasteners; required 4 piece
+BHLS-HF-0090,eyebolt M30,HF,,,Master list Sr. No 189; Hardware & Fasteners; required 4 piece
+BHLS-HF-0091,eyebolt M36,HF,,,Master list Sr. No 190; Hardware & Fasteners; required 4 piece
+BHLS-HF-0092,eyebolt M42,HF,,,Master list Sr. No 191; Hardware & Fasteners; required 4 piece
+BHLS-HF-0093,eyebolt M56,HF,,,Master list Sr. No 192; Hardware & Fasteners; required 4 piece
+BHLS-HF-0094,"1/2"" Allen key nut 8,10,12,14,17,19",HF,,,Master list Sr. No 193; Hardware & Fasteners; required 0 set
+BHLS-HF-0095,all-steel screw clamp G 16Z/2K 400mm,HF,,,Master list Sr. No 194; Hardware & Fasteners; required 2 piece
+BHLS-HF-0096,all-steel screw clamp G 16Z/2K 800mm,HF,,,Master list Sr. No 195; Hardware & Fasteners; required 2 piece
+BHLS-HF-0097,Hydraulic connection flange including screws and O-ring,HF,,,Master list Sr. No 196; Hardware & Fasteners; required 4 piece
+BHLS-HF-0098,Hydraulic hoses (length 10 meters) for Ermeto screw connections Ã˜20,HF,,,Master list Sr. No 197; Hardware & Fasteners; required 4 piece
+BHLS-HF-0099,"Various Ermeto screw connections (T-pieces, straight connectors, angle connectorsâ€¦..)",HF,,,Master list Sr. No 198; Hardware & Fasteners; required 4 piece
+BHLS-HF-0100,Oilcan 200ml,HF,,,Master list Sr. No 199; Hardware & Fasteners; required 5 piece
+BHLS-HF-0101,screwdriver set,HF,,,Master list Sr. No 200; Hardware & Fasteners; required 5 set
+BHLS-HF-0102,File assortment,HF,,,Master list Sr. No 201; Hardware & Fasteners; required 1 pc
+BHLS-HF-0103,Bit assortment,HF,,,Master list Sr. No 202; Hardware & Fasteners; required 1 pc
+BHLS-HF-0104,Shim packs,HF,1 set: 10x0.5mm / 5x1mm / 5x3mm / 5x5mm,,Master list Sr. No 203; Hardware & Fasteners; required 20 set
+BHLS-HF-0105,Crowbar,HF,,,Master list Sr. No 204; Hardware & Fasteners; required 5 pc
+BHLS-HF-0106,Workbench with Vice,HF,,,Master list Sr. No 205; Hardware & Fasteners; required 3 pc
+BHLS-HF-0107,Tube bending device,HF,Manually to Ø 6 - Ø 16 mm,,Master list Sr. No 206; Hardware & Fasteners; required 1 pc
+BHLS-HF-0108,Steel square with angle,HF,DIN 858 250mm,,Master list Sr. No 207; Hardware & Fasteners; required 2 pc
+BHLS-HF-0109,Steel square with angle,HF,DIN 858 500mm,,Master list Sr. No 208; Hardware & Fasteners; required 2 pc
+BHLS-HF-0110,grain,HF,CV 120 mm,,Master list Sr. No 209; Hardware & Fasteners; required 1 pc
+BHLS-HF-0111,Cotter pin driver set,HF,,,Master list Sr. No 210; Hardware & Fasteners; required 1 set
+BHLS-HF-0112,Files 5-pc,HF,250 MM PLAIN,,Master list Sr. No 211; Hardware & Fasteners; required 1 set
+BHLS-HF-0113,Hand steel brush,HF,,,Master list Sr. No 212; Hardware & Fasteners; required 5 pc
+BHLS-HF-0114,Iron bar,HF,138 - 800MM,,Master list Sr. No 213; Hardware & Fasteners; required 5 pc
+BHLS-HF-0115,countersink bit 6.3 mm,HF,,,Master list Sr. No 214; Hardware & Fasteners; required 1 piece
+BHLS-HF-0116,countersink bit 8.3 mm,HF,,,Master list Sr. No 215; Hardware & Fasteners; required 1 piece
+BHLS-HF-0117,countersink bit 10.4 mm,HF,,,Master list Sr. No 216; Hardware & Fasteners; required 1 piece
+BHLS-HF-0118,countersink bit 12.4 mm,HF,,,Master list Sr. No 217; Hardware & Fasteners; required 1 piece
+BHLS-HF-0119,countersink bit 16.5 mm,HF,,,Master list Sr. No 218; Hardware & Fasteners; required 1 piece
+BHLS-HF-0120,countersink bit 20.5 mm,HF,,,Master list Sr. No 219; Hardware & Fasteners; required 1 piece
+BHLS-HF-0121,grain,HF,,,Master list Sr. No 220; Hardware & Fasteners; required 2 piece
+BHLS-HF-0122,scraper / spatula,HF,,,Master list Sr. No 221; Hardware & Fasteners; required 5 piece
+BHLS-HF-0123,flat scraper,HF,,,Master list Sr. No 222; Hardware & Fasteners; required 2 piece
+BHLS-HF-0124,triangular scraper,HF,,,Master list Sr. No 223; Hardware & Fasteners; required 1 piece
+BHLS-HF-0125,nail iron 600mm,HF,,,Master list Sr. No 224; Hardware & Fasteners; required 1 piece
+BHLS-HF-0126,nail iron 1500mm,HF,,,Master list Sr. No 225; Hardware & Fasteners; required 1 piece
+BHLS-HF-0127,whetstone,HF,,,Master list Sr. No 226; Hardware & Fasteners; required 5 piece
+BHLS-HF-0128,scriber,HF,,,Master list Sr. No 227; Hardware & Fasteners; required 1 piece
+BHLS-HF-0129,set of files,HF,,,Master list Sr. No 228; Hardware & Fasteners; required 2 set
+BHLS-HF-0130,deburring hand tool,HF,,,Master list Sr. No 229; Hardware & Fasteners; required 1 piece
+BHLS-HF-0131,hand brush,HF,,,Master list Sr. No 230; Hardware & Fasteners; required 1 piece
+BHLS-HF-0132,dustpan,HF,,,Master list Sr. No 231; Hardware & Fasteners; required 1 piece
+BHLS-HF-0133,pallet truck 2 tons,HF,,,Master list Sr. No 232; Hardware & Fasteners; required 1 piece
+BHLS-HF-0134,stop angle DIN 858 250mm,HF,,,Master list Sr. No 233; Hardware & Fasteners; required 2 piece
+BHLS-HF-0135,stop angle DIN 858 500mm,HF,,,Master list Sr. No 234; Hardware & Fasteners; required 1 piece
+BHLS-HF-0136,nitrogen pressure intensifier including hoses for filling the hydraulic accumulator with nitrogen,HF,,,Master list Sr. No 235; Hardware & Fasteners; required 1 piece
+BHLS-HF-0137,wire stripper,HF,,,Master list Sr. No 236; Hardware & Fasteners; required 2 piece
+BHLS-HF-0138,scriber,HF,,,Master list Sr. No 237; Hardware & Fasteners; required 2 piece
+BHLS-HF-0139,try square,HF,,,Master list Sr. No 238; Hardware & Fasteners; required 2 piece
+BHLS-HF-0140,wooden folding rule,HF,,,Master list Sr. No 239; Hardware & Fasteners; required 2 piece
+BHLS-HF-0141,deburring hand tool,HF,,,Master list Sr. No 240; Hardware & Fasteners; required 2 piece
+BHLS-HF-0142,"Ermeto reduction 1"" to 3/4""",HF,,,Master list Sr. No 241; Hardware & Fasteners; required 4 piece
+BHLS-HF-0143,Electrician screwdriver set / slotted / cross,HF,,,Master list Sr. No 242; Hardware & Fasteners; required 2 piece/nos/set
+BHLS-HF-0144,De-Isolation plier/ Insulated box,HF,De-Isolation plier,,Master list Sr. No 243; Hardware & Fasteners; required 2 piece/nos/set
+BHLS-HF-0145,Side cutters,HF,,,Master list Sr. No 244; Hardware & Fasteners; required 2 piece/nos/set
+BHLS-HF-0146,Pressing pliers std size,HF,Pressing pliers,,Master list Sr. No 245; Hardware & Fasteners; required 2 piece/nos/set
+BHLS-HF-0147,Combination pliers VDE,HF,,,Master list Sr. No 246; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0148,Stone drill bit SDS max,HF,,,Master list Sr. No 247; Hardware & Fasteners; required 2 piece/nos/set
+BHLS-HF-0149,Cutting and grinding discs,HF,,,Master list Sr. No 248; Hardware & Fasteners; required 1 box
+BHLS-HF-0150,Pneumatic screw driver,HF,,,Master list Sr. No 249; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0151,Jackhammer,HF,,,Master list Sr. No 250; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0152,angle grinder ÃË115 + cutting and grinding discs,HF,,,Master list Sr. No 251; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0153,angle grinder ÃË180 + cutting and grinding discs,HF,,,Master list Sr. No 252; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0154,crimping pliers for cable lug 25ÃÂ²,HF,,,Master list Sr. No 253; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0155,crimping pliers for cable lug 120ÃÂ²,HF,,,Master list Sr. No 254; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0156,cable cutter up to 120 sqmm,HF,,,Master list Sr. No 255; Hardware & Fasteners; required 2 piece/nos/set
+BHLS-SF-0001,Safety Helmet (Hard Hat),SF,"EN 397 Certified, high-density ABS shell, 6-point textile suspension, chin strap",,Master list Sr. No 256; Safety & Consumables; required 50 Pcs
+BHLS-SF-0002,Safety Boots,SF,"EN ISO 20345 S3, steel/composite toe cap, puncture-resistant sole, anti-slip",,Master list Sr. No 257; Safety & Consumables; required 50 Pair
+BHLS-SF-0003,Rigging Gloves,SF,"Heavy-duty cowhide split leather, reinforced palm, EN 388 mechanical risk certified",,Master list Sr. No 258; Safety & Consumables; required 50 Pair
+BHLS-SF-0004,High-Visibility Clothing red,SF,"EN ISO 20471 Class 2/3 reflective vest, breathable mesh, zipper closure",,Master list Sr. No 259; Safety & Consumables; required 100 Pcs
+BHLS-SF-0005,Safety Glasses,SF,"EN 166 Certified, anti-scratch, anti-fog coating, UV protection polycarbonate lens",,Master list Sr. No 260; Safety & Consumables; required 100 Pcs
+BHLS-SF-0006,Hearing Protection,SF,"EN 352-1 Ear muffs, SNR 30dB attenuation, padded adjustable headband",,Master list Sr. No 261; Safety & Consumables; required 100 Pcs
+BHLS-SF-0007,Safety Harness,SF,,,Master list Sr. No 262; Safety & Consumables; required 10 Pcs
+BHLS-SF-0008,High-Visibility Clothing Green,SF,"EN ISO 20471 Class 2/3 reflective vest, breathable mesh, zipper closure",,Master list Sr. No 263; Safety & Consumables; required 100 Pcs
+BHLS-SF-0009,Walkie talkie,SF,,,Master list Sr. No 264; Safety & Consumables; required 4 pcs

@@ -78,7 +78,7 @@ test('portal records on the Sheets store (strict fake Google): employee, clearan
   assert.strictEqual(mk('GT-IN', { person: emp.docNo }).state, 'BLOCKED');
   mk('SF-TRN', { person: emp.docNo, training: 'Induction', gate_clearance: true, valid_to: '2099-12-31' });
   assert.strictEqual(mk('GT-IN', { person: emp.docNo }).state, 'VALID');
-  const it = mk('ITM', { name: 'Shackle', category: 'LF Lifting Equipment', unit: 'nos' });
+  const it = mk('ITM', { name: 'Shackle', category: 'LF Lifting & Rigging Equipment', unit: 'nos' });
   mk('ST-GRN', { gate_ref: 'BHLS-GT-MIN-0001', party: 'X' }, [{ item: it.docNo, qty_received: '5', qty_accepted: '5' }]);
   mk('ST-ISS', { issued_to: emp.docNo }, [{ item: it.docNo, qty: '3' }]);
   assert.strictEqual(e.ctx.Portals.Store.stock()[0].available, 2);
