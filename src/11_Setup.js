@@ -79,16 +79,24 @@ function measurePinTiming() {
   var ms = Math.max(1, new Date().getTime() - t0), per = ms / n;
   return { rounds: n, ms: ms, configured: CONFIG.PIN_ITERATIONS, projectedLoginMs: Math.round(per * CONFIG.PIN_ITERATIONS), projectedAt100k: Math.round(per * 100000), projectedAt210k: Math.round(per * 210000) };
 }
+/** Saves a self-test result for the dashboard: counts, and the name and reason of every failed check. */
+function recordSelfTest(res, timing) {
+  return Platform.withLock(function () {
+    var t = Platform.store().table('SYSTEM_CONFIG'), old = t.get('LAST_SELFTEST'), prev = null;
+    try { prev = old ? JSON.parse(old.value) : null; } catch (e) { prev = null; }
+    var out = { version: CONFIG.VERSION, passed: res.passed, failed: res.failed, ts: Util.iso(Platform.now()), pinTiming: timing || (prev && prev.pinTiming) || null,
+      failures: res.results.filter(function (r) { return !r.ok; }).map(function (r) { return { name: r.name, detail: String(r.detail || '').slice(0, 300) }; }) };
+    var v = JSON.stringify(out);
+    if (old) t.update('LAST_SELFTEST', { value: v, updatedAt: Util.iso(Platform.now()) }); else t.insert({ key: 'LAST_SELFTEST', value: v, updatedAt: Util.iso(Platform.now()) });
+    return out;
+  });
+}
 function selfTestJob() {
   assertTestEnvironment();
   var res, timing = null;
   try { res = GoogleTests.run(); } catch (e) { res = { passed: 0, failed: 1, results: [{ name: 'self-test could not run', ok: false, detail: String(e && e.message) }] }; }
   try { timing = measurePinTiming(); } catch (e) { /* timing is information only */ }
-  var write = function () { Platform.withLock(function () {
-    var t = Platform.store().table('SYSTEM_CONFIG'), v = JSON.stringify({ version: CONFIG.VERSION, passed: res.passed, failed: res.failed, ts: Util.iso(Platform.now()), pinTiming: timing,
-      failures: res.results.filter(function (r) { return !r.ok; }).map(function (r) { return { name: r.name, detail: String(r.detail || '').slice(0, 300) }; }) });
-    if (t.get('LAST_SELFTEST')) t.update('LAST_SELFTEST', { value: v, updatedAt: Util.iso(Platform.now()) }); else t.insert({ key: 'LAST_SELFTEST', value: v, updatedAt: Util.iso(Platform.now()) });
-  }); };
+  var write = function () { recordSelfTest(res, timing); };
   // the result is always recorded: if the lock is busy, try again a few times before giving up
   for (var i = 0; i < 4; i++) { try { write(); return; } catch (e) { if (i === 3) throw e; Utilities.sleep(15000); } }
 }

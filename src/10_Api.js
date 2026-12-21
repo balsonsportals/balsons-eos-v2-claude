@@ -64,7 +64,11 @@ var ACTIONS = {
   'store.stock':     { perm: 'portal.read', run: function (ctx) { Modules.assertPortal(ctx.user, 'ST'); return Portals.Store.stock(); } },
   'store.indentBelowMin': { perm: 'portal.write', write: true, run: function (ctx) { return Portals.indentBelowMin(ctx); } },
   'py.attendance':   { perm: 'portal.read', run: function (ctx, d) { return Portals.attendance(ctx, d); } },
-  'system.selftest':      { perm: 'system.selftest', run: function () { assertTestEnvironment(); return GoogleTests.run(); } }
+  'system.selftest':      { perm: 'system.selftest', run: function (ctx) {
+    assertTestEnvironment(); var res;
+    try { res = GoogleTests.run(); } catch (e) { res = { passed: 0, failed: 1, results: [{ name: 'self-test could not run', ok: false, detail: String(e && e.message) }] }; }
+    var out = recordSelfTest(res, null); Audit.append({ actor: ctx.user.uid, role: ctx.user.role, action: 'system.selftest', entity: 'SYSTEM', detail: { passed: out.passed, failed: out.failed } });
+    return out; } }
 };
 
 var Api = (function () {

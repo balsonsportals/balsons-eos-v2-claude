@@ -37,7 +37,7 @@ test('bootstrap refuses to run outside TEST', () => {
 });
 
 test('health is public, read-only and carries no secret; shows the last self-test', () => {
-  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.4.6', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
+  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.4.7', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
   const h = e.call('system.health', {}); assert.strictEqual(h.data.env, 'TEST'); assert.strictEqual(h.data.projectSite, 'JTRWF'); assert.strictEqual(h.data.lastSelfTest.passed, 9);
   assert.ok(!JSON.stringify(h).match(/pepper|ADMIN_SPREADSHEET_ID|[0-9a-f]{32}/i));
 });

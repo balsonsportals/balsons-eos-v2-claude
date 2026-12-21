@@ -24,3 +24,14 @@ test('admin views are Admin only', () => {
   const t = e.ctx.Auth.login(u.uid, '846213').token;
   for (const a of ['admin.summary', 'admin.exceptions.list', 'admin.roles.view', 'admin.handovers.recent', 'admin.audit.list', 'admin.user.list']) assert.strictEqual(e.call(a, {}, t).error.code, 'FORBIDDEN', a);
 });
+
+test('Run self-test now (Admin): the result is saved with the name of every failed check and shown by system.health', () => {
+  const { makeEnv, withAdmin } = require('./harness'); const e = makeEnv(); const a = withAdmin(e);
+  e.ctx.GoogleTests.run = () => ({ passed: 12, failed: 1, results: [{ name: 'audit chain verifies', ok: false, detail: 'LOCK_TIMEOUT' }].concat(Array(12).fill({ name: 'x', ok: true })) });
+  const r = e.call('system.selftest', {}, a.token); assert.strictEqual(r.ok, true, JSON.stringify(r.error));
+  assert.strictEqual(r.data.failed, 1); assert.strictEqual(r.data.failures[0].name, 'audit chain verifies');
+  const h = e.call('system.health', {}); assert.strictEqual(h.data.lastSelfTest.failures[0].detail, 'LOCK_TIMEOUT');
+  const m = e.ctx.Auth.createUser(null, { name: 'Store Manager', role: 'STORE_MGR', tempPin: '948271' });
+  const s = e.ctx.Auth.login(m.uid, '948271'); e.call('auth.changePin', { oldPin: '948271', newPin: '362814' }, s.token);
+  const tok = e.ctx.Auth.login(m.uid, '362814').token; assert.strictEqual(e.call('system.selftest', {}, tok).error.code, 'FORBIDDEN');
+});

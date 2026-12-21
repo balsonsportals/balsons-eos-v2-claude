@@ -19,15 +19,28 @@ function Banners({ api, token }) {
   return <div className="banners">{list.map(b => <div key={b.id} className="banner" role="alert"><strong>{b.pauseType === 'PORTAL' ? 'Portal ' + b.target : b.pauseType === 'ACTION' ? 'Action ' + b.target : 'Paused'} is paused by Admin.</strong> {b.reason}</div>)}</div>;
 }
 
-function SystemCards({ user, health }) {
+function SystemCards({ user, health, api, token, admin, setHealth }) {
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const t = health && health.lastSelfTest;
+  async function rerun() {
+    setBusy(true); setErr('');
+    try { const r = await api.call('system.selftest', {}, token); setHealth(h => ({ ...h, lastSelfTest: r })); }
+    catch (e) { setErr(e.message || 'The self-test could not run'); }
+    setBusy(false);
+  }
   return (
     <div className="page"><h3>System</h3><div className="cards">
       <div className="card"><div className="k">Signed in as</div><div className="v sm">{user.name}</div><div className="s">{user.uid} · {user.role}</div></div>
       <div className="card"><div className="k">System</div><div className="v sm">{health ? 'Connected' : 'Checking...'}</div><div className="s">{health ? health.env + ' · version ' + health.version : ''}</div></div>
       <div className="card"><div className="k">Last self-test</div><div className="v sm">{t ? (t.failed ? 'Failed ' + t.failed : 'Passed ' + t.passed) : '-'}</div><div className="s">{t ? 'version ' + t.version : ''}</div></div>
       <div className="card"><div className="k">PIN check time</div><div className="v sm">{t && t.pinTiming ? (t.pinTiming.projectedLoginMs / 1000).toFixed(1) + ' s' : '-'}</div><div className="s">{t && t.pinTiming ? t.pinTiming.configured + ' rounds' : ''}</div></div>
-    </div></div>
+    </div>
+    {t && t.failures && t.failures.length ? <div className="panel"><h3>Self-test checks that failed</h3>
+      <ul className="plain">{t.failures.map((f, i) => <li key={i}><strong>{f.name}</strong>{f.detail ? <span className="muted"> — {f.detail}</span> : null}</li>)}</ul></div> : null}
+    {admin ? <div className="form-actions"><span className="muted sm">{t && t.ts ? 'Last run ' + t.ts.replace('T', ' ').slice(0, 16) : ''}</span>
+      <button className="btn ghost dark" disabled={busy} onClick={rerun}>{busy ? 'Running self-test… (about a minute)' : 'Run self-test now'}</button></div> : null}
+    {err ? <div className="msg error">{err}</div> : null}
+    </div>
   );
 }
 const PORTALS = [['GT', '01', 'Gate Entry'], ['HR', '02', 'HR'], ['PY', '03', 'Payroll'], ['ST', '04', 'Store'], ['PU', '05', 'Purchase'], ['OP', '06', 'Operations'], ['SF', '07', 'Safety']];
@@ -70,7 +83,7 @@ export default function Shell({ api, token, user, idleMinutes, onSignOut, envLab
         </header>
         <Banners api={api} token={token} />
         <main key={admin ? page + portal : 'p'}>
-          {admin && page === 'dashboard' ? <><Dashboard api={api} token={token} go={setPage} /><SystemCards user={user} health={health} /></> : null}
+          {admin && page === 'dashboard' ? <><Dashboard api={api} token={token} go={setPage} /><SystemCards user={user} health={health} api={api} token={token} admin={admin} setHealth={setHealth} /></> : null}
           {admin && page === 'exceptions' ? <Exceptions api={api} token={token} /> : null}
           {admin && page === 'users' ? <Users api={api} token={token} me={user} /> : null}
           {admin && page === 'roles' ? <Roles api={api} token={token} /> : null}
