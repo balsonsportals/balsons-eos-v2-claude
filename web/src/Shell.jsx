@@ -31,7 +31,7 @@ function SystemCards({ user, health }) {
   );
 }
 const PORTALS = [['GT', '01', 'Gate Entry'], ['HR', '02', 'HR'], ['PY', '03', 'Payroll'], ['ST', '04', 'Store'], ['PU', '05', 'Purchase'], ['OP', '06', 'Operations'], ['SF', '07', 'Safety']];
-const ROLE_PORTAL = { GATE_MGR: 'GT', HR_MGR: 'HR', PAYROLL_MGR: 'PY', STORE_MGR: 'ST', PURCHASE_MGR: 'PU', OPS_MGR: 'OP', SAFETY_MGR: 'SF' };
+const ROLE_PORTAL = { PAYROLL_APPROVER: 'PY', GATE_MGR: 'GT', HR_MGR: 'HR', PAYROLL_MGR: 'PY', STORE_MGR: 'ST', PURCHASE_MGR: 'PU', OPS_MGR: 'OP', SAFETY_MGR: 'SF' };
 
 export default function Shell({ api, token, user, idleMinutes, onSignOut, envLabel }) {
   const admin = user.role === 'ADMIN';

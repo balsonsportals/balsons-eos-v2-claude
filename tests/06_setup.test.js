@@ -37,7 +37,7 @@ test('bootstrap refuses to run outside TEST', () => {
 });
 
 test('health is public, read-only and carries no secret; shows the last self-test', () => {
-  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.4.0', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
+  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.4.1', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
   const h = e.call('system.health', {}); assert.strictEqual(h.data.env, 'TEST'); assert.strictEqual(h.data.projectSite, 'JTRWF'); assert.strictEqual(h.data.lastSelfTest.passed, 9);
   assert.ok(!JSON.stringify(h).match(/pepper|ADMIN_SPREADSHEET_ID|[0-9a-f]{32}/i));
 });
@@ -62,6 +62,7 @@ test('bootstrap creates one workbook per department portal with one sheet per re
   const emp = hr._sheets.find(x => x.name === 'EMPLOYEES'); assert.strictEqual(emp.cells[0][0], 'RECORD_UID'); assert.ok(emp.cells[0].includes('PROJECT_SITE') && emp.cells[0].includes('FULL_NAME'));
   assert.ok(e.books[e.props.WB_GT]._sheets.some(x => x.name === 'PERSON_VALIDITY'));
   e.advance(61000); assert.deepStrictEqual(e.call('system.bootstrap', {}).data.portalWorkbooksCreated, []);
+  assert.ok(e.props.WB_SIG_HR, 'the sheet design fingerprint is kept so later deploys skip unchanged workbooks');
 });
 
 test('PIN timing check returns usable numbers for the configured rounds', () => {

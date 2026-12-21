@@ -97,5 +97,7 @@ var Util = (function () {
     return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canonical(v[k]); }).join(',') + '}';
   }
   function padSerial(n, width) { var s = String(n); while (s.length < width) s = '0' + s; return s; }
-  return { sha256Hex: sha256Hex, sha256Bytes: sha256Bytes, hmacSha256Hex: hmacSha256Hex, pbkdf2Hex: pbkdf2Hex, hex: hex, fromHex: fromHex, safeEqual: safeEqual, iso: iso, canonical: canonical, padSerial: padSerial, toBytes: toBytes };
+  /** Short fingerprint of a text (to notice sheet design changes; not for security). */
+  function hashString(str) { return sha256Hex(String(str)).slice(0, 16); }
+  return { hashString: hashString, sha256Hex: sha256Hex, sha256Bytes: sha256Bytes, hmacSha256Hex: hmacSha256Hex, pbkdf2Hex: pbkdf2Hex, hex: hex, fromHex: fromHex, safeEqual: safeEqual, iso: iso, canonical: canonical, padSerial: padSerial, toBytes: toBytes };
 })();

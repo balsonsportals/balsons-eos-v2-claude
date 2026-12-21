@@ -21,9 +21,13 @@ var Setup = (function () {
     CONFIG.PORTALS.forEach(function (p) {
       if (p === 'AD') return;
       var sc = Modules.schemas(p), id = Platform.prop('WB_' + p), ss = null;
+      // only touch the sheets when this portal's sheet design changed: keeps every deploy short, so the lock is not held for long
+      var sig = Util.hashString(JSON.stringify(sc.schemas));
+      if (id && Platform.prop('WB_SIG_' + p) === sig) return;
       if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { fail('WORKBOOK_MISSING', 'The ' + PORTAL_TITLE[p] + ' TEST workbook can no longer be opened', 500); } }
       else { ss = SpreadsheetApp.create('BALSONS EOS V2 TEST - ' + PORTAL_NO[p] + ' ' + PORTAL_TITLE[p]); Platform.setProp('WB_' + p, ss.getId()); made.push(p); }
       SheetsStore.ensureSheets(ss, sc.schemas);
+      Platform.setProp('WB_SIG_' + p, sig);
     });
     Platform.resetStoreCache(); return made;
   }
@@ -77,12 +81,16 @@ function measurePinTiming() {
 }
 function selfTestJob() {
   assertTestEnvironment();
-  var res = GoogleTests.run(), timing = null; try { timing = measurePinTiming(); } catch (e) { /* timing is information only */ }
-  Platform.withLock(function () {
+  var res, timing = null;
+  try { res = GoogleTests.run(); } catch (e) { res = { passed: 0, failed: 1, results: [{ name: 'self-test could not run', ok: false, detail: String(e && e.message) }] }; }
+  try { timing = measurePinTiming(); } catch (e) { /* timing is information only */ }
+  var write = function () { Platform.withLock(function () {
     var t = Platform.store().table('SYSTEM_CONFIG'), v = JSON.stringify({ version: CONFIG.VERSION, passed: res.passed, failed: res.failed, ts: Util.iso(Platform.now()), pinTiming: timing,
       failures: res.results.filter(function (r) { return !r.ok; }).map(function (r) { return { name: r.name, detail: String(r.detail || '').slice(0, 300) }; }) });
     if (t.get('LAST_SELFTEST')) t.update('LAST_SELFTEST', { value: v, updatedAt: Util.iso(Platform.now()) }); else t.insert({ key: 'LAST_SELFTEST', value: v, updatedAt: Util.iso(Platform.now()) });
-  });
+  }); };
+  // the result is always recorded: if the lock is busy, try again a few times before giving up
+  for (var i = 0; i < 4; i++) { try { write(); return; } catch (e) { if (i === 3) throw e; Utilities.sleep(15000); } }
 }
 function backupJob() {     // nightly copy of the TEST workbook; copies older than the retention period are moved to the Drive bin
   assertTestEnvironment();
