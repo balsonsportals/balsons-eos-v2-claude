@@ -2,6 +2,7 @@
 // A fake Google Sheets that behaves like the worst case: it converts numbers, dates, booleans and formulas
 // unless a column is formatted as plain text ('@'). Used to test SheetsStore without Google.
 makeFakeSpreadsheet.n = 0;
+const fakeSheets = { pending: null, throwPending() { const e = fakeSheets.pending; fakeSheets.pending = null; if (e) throw e; }, flush() { fakeSheets.throwPending(); } };
 function makeFakeSpreadsheet(opts) {
   opts = opts || {};
   const sheets = [];
@@ -27,9 +28,10 @@ function makeFakeSpreadsheet(opts) {
       getRange: (row, col, nr, nc) => ({
         getSheet: () => api, getRow: () => row, getColumn: () => col,
         setRichTextValue: (rt) => { sh.cells[row - 1] = sh.cells[row - 1] || []; sh.cells[row - 1][col - 1] = rt._text; },
-        getValues: () => { const out = []; for (let r = 0; r < nr; r++) { const line = []; for (let c = 0; c < nc; c++) { const x = (sh.cells[row - 1 + r] || [])[col - 1 + c]; line.push(x === undefined ? '' : x); } out.push(line); } return out; },
-        setValues: (vals) => { for (let r = 0; r < nr; r++) { sh.cells[row - 1 + r] = sh.cells[row - 1 + r] || []; for (let c = 0; c < nc; c++) { const text = !opts.noTextFormat && !!sh.formats[(row + r) + ':' + (col + c)] || (row + r > 1 && !opts.noTextFormat && sh.formats['col:' + (col + c)]); sh.cells[row - 1 + r][col - 1 + c] = convert(vals[r][c], text); } } return { setFontWeight: () => {} }; },
-        setNumberFormat: (f) => { if (sh.typedTable) throw new Error("Exception: You can't set the number format of cells in a typed column."); if (f === '@') for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) { sh.formats[(row + r) + ':' + (col + c)] = true; if (nr > 100) sh.formats['col:' + (col + c)] = true; } },
+        getValues: () => { fakeSheets.throwPending(); const out = []; for (let r = 0; r < nr; r++) { const line = []; for (let c = 0; c < nc; c++) { const x = (sh.cells[row - 1 + r] || [])[col - 1 + c]; line.push(x === undefined ? '' : x); } out.push(line); } return out; },
+        setValues: (vals) => { fakeSheets.throwPending(); for (let r = 0; r < nr; r++) { sh.cells[row - 1 + r] = sh.cells[row - 1 + r] || []; for (let c = 0; c < nc; c++) { const text = !opts.noTextFormat && !!sh.formats[(row + r) + ':' + (col + c)] || (row + r > 1 && !opts.noTextFormat && sh.formats['col:' + (col + c)]); sh.cells[row - 1 + r][col - 1 + c] = convert(vals[r][c], text); } } return { setFontWeight: () => {} }; },
+        // real Google: the typed-column refusal is only raised when queued changes are written (next read/write or SpreadsheetApp.flush)
+        setNumberFormat: (f) => { if (sh.typedTable) { fakeSheets.pending = new Error("Exception: You can't set the number format of cells in a typed column."); return; } if (f === '@') for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) { sh.formats[(row + r) + ':' + (col + c)] = true; if (nr > 100) sh.formats['col:' + (col + c)] = true; } },
         setFontWeight: () => ({})
       })
     };
@@ -47,4 +49,4 @@ function makeFakeSpreadsheet(opts) {
   return ss;
 }
 const richTextApp = { newRichTextValue: () => { let t = ''; const b = { setText: (x) => { t = x; return b; }, build: () => ({ _text: t }) }; return b; } };
-module.exports = { makeFakeSpreadsheet, richTextApp };
+module.exports = { makeFakeSpreadsheet, richTextApp, fakeSheets };

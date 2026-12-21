@@ -80,7 +80,8 @@ var SheetsStore = {
   /** Plain-text format for a range. A sheet someone converted into a Google Sheets table refuses number formats on its typed
    *  columns (seen in TEST, 21 Dec 2026): then saving still works, values are written as literal text, and Admin is told once. */
   _textFormat: function (rg) {
-    try { rg.setNumberFormat('@'); return true; }
+    // Google reports this error only when the queued change is written, so the write is forced here (sheet set-up only, not on every save)
+    try { rg.setNumberFormat('@'); if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.flush) SpreadsheetApp.flush(); return true; }
     catch (e) {
       if (!/typed column/i.test(String(e && e.message))) throw e;
       try { Recon.raise('HIGH', 'sheets', 'Sheet ' + rg.getSheet().getName() + ' was converted to a Google Sheets table. Saving still works, but revert it to a normal range (table menu, Revert to a normal range) so every cell stays plain text.'); } catch (x) { /* never block the save */ }
@@ -88,16 +89,11 @@ var SheetsStore = {
     }
   },
   /** Text Google could turn into a number, date, boolean or formula is written with a leading apostrophe (shown and read back without it). */
-  _literal: function (v) { return (typeof v === 'string' && /^(\s*[-+=.0-9]|true$|false$)/i.test(v)) ? "'" + v : v; },
-  _writeRow: function (rg, vals) {
-    if (!SheetsStore._textFormat(rg)) { rg.setValues([vals.map(SheetsStore._literal)]); return; }
-    var plain = vals.map(function (v) { return (typeof v === 'string' && v.charAt(0) === '=') ? '' : v; });
-    rg.setValues([plain]);
-    var sh = rg.getSheet(), r = rg.getRow(), c0 = rg.getColumn();
-    vals.forEach(function (v, j) {
-      if (typeof v === 'string' && v.charAt(0) === '=') sh.getRange(r, c0 + j).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).build());
-    });
-  },
+  _literal: function (v) { return (typeof v === 'string' && /^(\s*[-+=.0-9']|true$|false$)/i.test(v)) ? "'" + v : v; },
+  /** Rows are written with no cell-format call (2.4.10): the columns were set to plain text when the sheet was set up, and any value
+   *  Google could still turn into a number, date, true/false or formula carries a leading apostrophe, which Google keeps as literal text
+   *  in every kind of cell, including a sheet converted into a Google Sheets table. */
+  _writeRow: function (rg, vals) { rg.setValues([vals.map(SheetsStore._literal)]); },
   _enc: function (col, v) {
     if (v === undefined || v === null) return '';
     if (JSON_COLUMNS[col] && typeof v === 'object') v = JSON.stringify(v);
@@ -145,8 +141,7 @@ var SheetsStore = {
           var have = {}; rows().forEach(function (x) { have[String(x[pk])] = 1; });
           var out = list.map(function (row) { var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; }); if (have[String(r[pk])]) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409); have[String(r[pk])] = 1; return r; });
           var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, out.length, cols.length);
-          var asText = SheetsStore._textFormat(rg);
-          rg.setValues(out.map(function (r) { return line(r).map(function (v) { return asText ? ((typeof v === 'string' && v.charAt(0) === '=') ? "'" + v : v) : SheetsStore._literal(v); }); }));
+          rg.setValues(out.map(function (r) { return line(r).map(SheetsStore._literal); }));
           written(); return out;
         },
         update: function (k, patch) {

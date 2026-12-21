@@ -41,10 +41,14 @@ test('the whole in-Google scenario passes on the Sheets store (fake Google with 
   assert.strictEqual(res.failed, 0, JSON.stringify(res.results.filter(r => !r.ok)));
 });
 
-test('without the plain-text format the fake Google would damage data (proves the format matters)', () => {
+test('even with no plain-text format at all (e.g. a sheet a person reformatted), saved values come back exactly as written', () => {
   const e = makeEnv(), ss = makeFakeSpreadsheet({ noTextFormat: true }); e.ctx.SpreadsheetApp = richTextApp; e.ctx.SheetsStore.ensureSheets(ss);
   const store = e.ctx.SheetsStore._wrap(ss); store.table('SYSTEM_CONFIG').insert({ key: 'K', value: '=1+1', updatedAt: '0001' });
-  assert.notStrictEqual(store.table('SYSTEM_CONFIG').get('K').updatedAt, '0001');   // "0001" would silently become the number 1
+  store.table('SYSTEM_CONFIG').insert({ key: 'K2', value: 'true', updatedAt: '2026-12-21' });
+  assert.strictEqual(store.table('SYSTEM_CONFIG').get('K').updatedAt, '0001'); assert.strictEqual(store.table('SYSTEM_CONFIG').get('K').value, '=1+1');
+  assert.strictEqual(store.table('SYSTEM_CONFIG').get('K2').value, 'true'); assert.strictEqual(store.table('SYSTEM_CONFIG').get('K2').updatedAt, '2026-12-21');
+  // and the fake really would damage them without the apostrophe (proves the protection matters)
+  const sh = ss.getSheetByName('SYSTEM_CONFIG'); sh.getRange(5, 1, 1, 1).setValues([['0001']]); assert.strictEqual(sh.getRange(5, 1, 1, 1).getValues()[0][0], 1);
 });
 
 test('regression (found in real Google): text starting with "=" stays literal text in a plain-text cell, on insert and update', () => {
@@ -87,20 +91,21 @@ test('portal records on the Sheets store (strict fake Google): employee, clearan
 });
 
 test('a sheet converted into a Google Sheets table (typed columns) still saves as literal text, and Admin is told once', () => {
-  const { makeFakeSpreadsheet, richTextApp } = require('./fakes'); const e = makeEnv(); e.ctx.SpreadsheetApp = { newRichTextValue: richTextApp.newRichTextValue };
+  const { makeFakeSpreadsheet, richTextApp, fakeSheets } = require('./fakes'); const e = makeEnv();
+  e.ctx.SpreadsheetApp = { newRichTextValue: richTextApp.newRichTextValue, flush: fakeSheets.flush };
   const ss = makeFakeSpreadsheet(); const sc = e.ctx.Modules.schemas('ST');
-  e.ctx.SheetsStore.ensureSheets(ss, sc.schemas); const store = e.ctx.SheetsStore._wrap(ss, sc.schemas, sc.pks);
+  e.ctx.SheetsStore.ensureSheets(ss, sc.schemas);
   const sh = ss._sheets.find(x => x.name === 'ISSUES'); sh.typedTable = true;
+  e.ctx.SheetsStore.ensureSheets(ss, sc.schemas);            // set-up again (a deploy): the refusal is caught and reported, not fatal
+  const store = e.ctx.SheetsStore._wrap(ss, sc.schemas, sc.pks);
   const cols = sc.schemas.ISSUES, row = {}; cols.forEach(c => { row[c] = ''; });
   Object.assign(row, { RECORD_UID: 'U1', DOC_NO: 'BHLS-ST-ISS-0001', DOC_DATE: '2026-12-21', REVISION_NO: '0', ROW_VERSION: '1', CREATED_AT: '2026-12-21T09:00:00Z', RECORD_STATE: 'VALID', STATE_REASON: '=SUM(1)', ISSUED_TO: 'BHLS-EMP-0001' });
   store.table('ISSUES').insert(row);
   store.table('ISSUES').update('U1', { STATE_REASON: '+91 98600', ROW_VERSION: '2' });
-  store.table('ISSUES').insertMany([Object.assign({}, row, { RECORD_UID: 'U2', DOC_NO: 'BHLS-ST-ISS-0002' })]);
+  store.table('ISSUES').insertMany([Object.assign({}, row, { RECORD_UID: 'U2', DOC_NO: 'BHLS-ST-ISS-0002', STATE_REASON: "'quoted" })]);
   const got = store.table('ISSUES').get('U1');
   assert.strictEqual(got.DOC_DATE, '2026-12-21', 'a date stays text'); assert.strictEqual(got.ROW_VERSION, '2'); assert.strictEqual(got.STATE_REASON, '+91 98600');
-  assert.strictEqual(store.table('ISSUES').get('U2').STATE_REASON, '=SUM(1)', 'a formula-looking value stays literal');
+  assert.strictEqual(store.table('ISSUES').get('U2').STATE_REASON, "'quoted", 'a leading apostrophe typed by a user is kept');
+  assert.strictEqual(fakeSheets.pending, null, 'no queued Google error left behind by a save');
   const ex = e.ctx.Platform.store().table('EXCEPTIONS').all().filter(x => x.source === 'sheets'); assert.strictEqual(ex.length, 1); assert.ok(/ISSUES/.test(ex[0].detail));
-  // any other Sheets error is not hidden
-  sh.typedTable = false; const g = ss._sheets.find(x => x.name === 'GRN'); const orig = g.api.getRange; g.api.getRange = (...a) => Object.assign(orig(...a), { setNumberFormat: () => { throw new Error('Service unavailable'); } });
-  assert.throws(() => store.table('GRN').insert(Object.assign({}, row, { RECORD_UID: 'G1', DOC_NO: 'BHLS-ST-GRN-0001' })), /Service unavailable/);
 });
