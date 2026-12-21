@@ -107,3 +107,8 @@ nav { padding: 14px 10px; flex: 1; } .nav { display: block; width: 100%; text-al
 .lp-net{flex-direction:row!important;justify-content:space-between;align-items:center;border-width:2px!important}.lp-net>b{font-size:15pt}
 .lp-notes{font-size:8pt;color:#333}
 @media print{@page{size:A4;margin:0}.lp-page{box-shadow:none;margin:0;width:210mm;min-height:296mm}}
+
+/* tool pictures (21 Dec 2026) */
+.pic { width: 64px; height: 48px; object-fit: contain; background: #fff; border: 1px solid #e3e6ea; border-radius: 4px; display: block; }
+.pic.big { width: 240px; height: 180px; }
+@media print { .pic { border: none; } }

@@ -109,7 +109,8 @@ function ModuleList({ api, token, mod, open, add }) {
     </Page>
   );
 }
-function fmt(f, v) { if (f.type === 'bool') return v ? 'Yes' : 'No'; if (f.type === 'date' || f.type === 'datetime') return dmy(v); return v; }
+function Pic({ src, big }) { return src && /^\/tools\/[A-Z0-9-]+\.jpg$/.test(src) ? <img className={big ? 'pic big' : 'pic'} src={src} alt="" loading="lazy" /> : null; }
+function fmt(f, v) { if (f.type === 'picture') return <Pic src={v} big />; if (f.type === 'bool') return v ? 'Yes' : 'No'; if (f.type === 'date' || f.type === 'datetime') return dmy(v); return v; }
 
 function Field({ f, value, set, refs }) {
   const common = { className: 'text', value: value === undefined ? '' : value, onChange: e => set(e.target.value), id: 'f-' + f.key };
@@ -126,6 +127,7 @@ function Field({ f, value, set, refs }) {
     case 'bool': return <label className="check"><input type="checkbox" checked={!!value} onChange={e => set(e.target.checked)} /> Yes</label>;
     case 'person': return <input {...common} placeholder="BHLS-EMP-0001 or BHLS-LAB-0001" onChange={e => set(e.target.value.toUpperCase())} />;
     case 'ref': return <><input {...common} list={'dl-' + f.ref} placeholder={'Number, e.g. BHLS-…'} onChange={e => set(e.target.value.toUpperCase())} />{refs && refs[f.ref] ? <datalist id={'dl-' + f.ref}>{refs[f.ref].map(r => <option key={r.docNo} value={r.docNo}>{r.label}</option>)}</datalist> : null}</>;
+    case 'picture': return <input {...common} placeholder="/tools/BHLS-LF-0001.jpg" />;
     case 'docref': return <input {...common} placeholder="Number" onChange={e => set(e.target.value.toUpperCase())} />;
     default: return <input {...common} />;
   }
@@ -447,7 +449,7 @@ export function Dossier({ api, token, initial }) {
       {err ? <div className="msg error">{err}</div> : null}
       {res ? <>
         <div className="panel"><h3>{res.id}{res.subject ? ' · ' + res.subject.label : ''}</h3>
-          {res.subject ? <dl className="dl small">{Object.keys(res.subject.record.data).filter(k => res.subject.record.data[k] !== '' && k !== 'detail').map(k => <React.Fragment key={k}><dt>{k}</dt><dd>{String(res.subject.record.data[k])}</dd></React.Fragment>)}<dt>state</dt><dd><StateBadge s={res.subject.record.state} /></dd></dl> : <p className="muted sm">The record itself is not in your portal{res.portals.length > 1 ? 's' : ''}; below is what your portal holds about it.</p>}
+          {res.subject ? <dl className="dl small">{Object.keys(res.subject.record.data).filter(k => res.subject.record.data[k] !== '' && k !== 'detail').map(k => <React.Fragment key={k}><dt>{k}</dt><dd>{k === 'picture' ? <Pic src={res.subject.record.data[k]} big /> : String(res.subject.record.data[k])}</dd></React.Fragment>)}<dt>state</dt><dd><StateBadge s={res.subject.record.state} /></dd></dl> : <p className="muted sm">The record itself is not in your portal{res.portals.length > 1 ? 's' : ''}; below is what your portal holds about it.</p>}
         </div>
         <div className="cards">
           {res.gate ? <div className={'card' + (res.gate.problems.length ? ' warn' : '')}><div className="k">Gate</div><div className="v sm">{res.gate.inside ? 'IN' : 'OUT'} · {res.gate.problems.length ? 'PENDING CLEARANCE' : 'CLEARED'}</div><div className="s">{res.gate.problems.join('; ')}</div></div> : null}
@@ -481,25 +483,25 @@ function Tools({ api, token, user }) {
     setErr(''); setMsg(''); setRefused([]); const f = e.target.files[0]; if (!f) return;
     const table = parseCsv(await f.text()); const head = table[0].map(h => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
     const need = ['tool_id', 'name', 'category']; const miss = need.filter(n => !head.includes(n));
-    if (miss.length) { setErr('The file needs the columns tool_id, name, category (also allowed: make, capacity, serial_no, location, remarks). Missing: ' + miss.join(', ')); return; }
+    if (miss.length) { setErr('The file needs the columns tool_id, name, category (also allowed: make, capacity, serial_no, location, remarks, picture). Missing: ' + miss.join(', ')); return; }
     setRows(table.slice(1).map(l => { const o = {}; head.forEach((h, i) => { o[h] = (l[i] || '').trim(); }); return o; }));
   }
   async function load() {
-    setErr(''); try { const d = await api.call('store.importTools', { rows }, token); if (d.refused.length) { setRefused(d.refused); setErr('Nothing was loaded: ' + d.refused.length + ' row(s) need fixing.'); } else { setMsg(d.created + ' tool(s) loaded with quantity 0; ' + d.skipped + ' already there.'); setRows(null); r.reload(); } }
+    setErr(''); try { const d = await api.call('store.importTools', { rows }, token); if (d.refused.length) { setRefused(d.refused); setErr('Nothing was loaded: ' + d.refused.length + ' row(s) need fixing.'); } else { setMsg(d.created + ' tool(s) loaded with quantity 0; ' + d.skipped + ' already there' + (d.picturesAdded ? '; pictures added to ' + d.picturesAdded + ' tool(s) that had none' : '') + '.'); setRows(null); r.reload(); } }
     catch (e) { setErr(friendly(e)); }
   }
   const list = r.data || [], counts = {}; list.forEach(t => { counts[t.status] = (counts[t.status] || 0) + 1; });
   return (
     <Page title="Tool status" sub={'All tools with their existing IDs. ' + list.length + ' tools · ' + Object.keys(counts).map(k => k + ' ' + counts[k]).join(' · ')}>
       {user.role !== 'PAYROLL_APPROVER' ? <div className="panel"><h3>Load the validated tool list (P3)</h3>
-        <p className="muted sm">A CSV with the columns tool_id, name, category (category = LF, PT, MT, HF, CC, ELE, SF or HT, or the full name). IDs are kept exactly; quantity starts at 0; tools already there are skipped, never changed. If any row is wrong, nothing is loaded.</p>
+        <p className="muted sm">A CSV with the columns tool_id, name, category (category = LF, PT, MT, HF, CC, ELE, SF or HT, or the full name). IDs are kept exactly; quantity starts at 0; tools already there are skipped and never changed, except that a tool with no picture gets the picture from the file. If any row is wrong, nothing is loaded.</p>
         <input type="file" accept=".csv,text/csv" onChange={file} />
         {rows ? <div className="form-actions"><span>{rows.length} rows ready.</span><button className="btn primary" onClick={load}>Load {rows.length} tools</button></div> : null}
         {msg ? <div className="msg info">{msg}</div> : null}{err ? <div className="msg error">{err}</div> : null}
         {refused.length ? <Table rows={refused.map((x, i) => ({ id: i, ...x }))} cols={[{ k: 'row', h: 'Row' }, { k: 'id', h: 'Tool ID' }, { k: 'reason', h: 'Problem' }]} /> : null}
       </div> : null}
       <Status loading={r.loading && !r.data} error={r.error} />
-      <Table rows={list.map(t => ({ id: t.tool, ...t }))} empty="No tools loaded yet." cols={[{ k: 'tool', h: 'Tool ID' }, { k: 'name', h: 'Name' }, { k: 'category', h: 'Category' }, { k: 'qty', h: 'Qty' },
+      <Table rows={list.map(t => ({ id: t.tool, ...t }))} empty="No tools loaded yet." cols={[{ k: 'picture', h: 'Picture', r: (t) => t.picture ? <Pic src={t.picture} /> : <span className="muted">—</span> }, { k: 'tool', h: 'Tool ID' }, { k: 'name', h: 'Name' }, { k: 'category', h: 'Category' }, { k: 'qty', h: 'Qty' },
         { k: 'status', h: 'Status', r: (t) => <Badge kind={t.status === 'AVAILABLE' ? 'good' : t.status === 'ISSUED' ? 'info' : 'bad'}>{t.status}</Badge> }, { k: 'issuedTo', h: 'With', r: (t) => t.issuedTo ? t.issuedTo + ' (' + t.issueRef + ')' : t.allocatedTo },
         { k: 'insp', h: 'Inspection', r: (t) => t.inspection ? (t.inspection.ok ? 'Due ' + dmy(t.inspection.nextDue) : <Badge kind="bad">NOT VALID</Badge>) : '—' }]} />
     </Page>

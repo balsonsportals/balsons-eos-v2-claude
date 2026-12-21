@@ -281,4 +281,24 @@ test('the owner\'s 264-tool load file (21 Dec 2026) loads whole: 264 tools, IDs 
   const rows = lines.slice(1).map(l => { const v = parse(l), o = {}; head.forEach((h, i) => { o[h] = v[i] || ''; }); return o; });
   const r = ok(st('store.importTools', { rows })); assert.strictEqual(r.refused.length, 0, JSON.stringify(r.refused.slice(0, 3))); assert.strictEqual(r.created, 264);
   const tools = ok(st('store.tools')); assert.strictEqual(tools.length, 264); assert.ok(tools.every(t => t.qty === '0' && t.status === 'AVAILABLE'));
+  assert.strictEqual(tools.filter(t => t.picture).length, 252, '252 tools carry a checked picture; 12 had a wrong picture in the sheet and get none');
+  const fsx = require('fs'), path = require('path');
+  tools.filter(t => t.picture).forEach(t => assert.ok(fsx.existsSync(path.join(__dirname, '..', 'web', 'public', t.picture)), t.tool + ' picture file missing'));
+  assert.strictEqual(fsx.readdirSync(path.join(__dirname, '..', 'web', 'public', 'tools')).length, 252, 'no stray picture files');
+  // loading the same file again changes nothing
+  const again = ok(st('store.importTools', { rows })); assert.strictEqual(again.created, 0); assert.strictEqual(again.picturesAdded, 0); assert.strictEqual(again.skipped, 264);
 });
+
+test('tool pictures: only site picture paths; an existing tool keeps its data and only an empty picture is filled', () => {
+  const { st } = setup();
+  const bad = ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Sling', category: 'LF', picture: 'https://example.com/x.jpg' }] }));
+  assert.strictEqual(bad.created, 0); assert.ok(/site picture path/.test(bad.refused[0].reason));
+  ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Sling', category: 'LF' }, { tool_id: 'BHLS-LF-0002', name: 'Shackle', category: 'LF', picture: '/tools/BHLS-LF-0002.jpg' }] }));
+  const r = ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'CHANGED NAME', category: 'PT', picture: '/tools/BHLS-LF-0001.jpg' }, { tool_id: 'BHLS-LF-0002', name: 'Shackle', category: 'LF', picture: '/tools/OTHER.jpg' }] }));
+  assert.strictEqual(r.created, 0); assert.strictEqual(r.picturesAdded, 1);
+  const t = ok(st('store.tools')); const a = t.find(x => x.tool === 'BHLS-LF-0001'), b = t.find(x => x.tool === 'BHLS-LF-0002');
+  assert.strictEqual(a.picture, '/tools/BHLS-LF-0001.jpg'); assert.strictEqual(a.name, 'Sling'); assert.ok(/LF/.test(a.category));
+  assert.strictEqual(b.picture, '/tools/BHLS-LF-0002.jpg', 'an existing picture is never replaced by a load');
+  assert.strictEqual(code(st('rec.save', { module: 'TOOL', data: { tool_id: 'BHLS-LF-0009', name: 'x', category: 'LF Lifting & Rigging Equipment', picture: 'javascript:alert(1)' } })), 'INVALID');
+});
+

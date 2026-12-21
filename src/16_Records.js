@@ -67,6 +67,7 @@ var Records = (function () {
       var v = clean(f, data[f.key]);
       if (f.fixedNew && !current && v === '') v = f.fixedNew;
       if (m.ownId === f.key && current) v = current[U(f.key)];                     // an existing ID never changes
+      if (v !== '' && f.type === 'picture' && !PICTURE_PATH.test(v)) bad(f, 'must be a site picture path like /tools/BHLS-LF-0001.jpg');
       if (strict && v !== '' && f.type === 'itemOrTool') { var it = byDocNo('ITM', v) || byDocNo('TOOL', v); if (!it || !live(it)) bad(f, v + ' is not a valid item or tool'); }
       if (f.fixed && !current) v = f.fixed;                                     // e.g. a new employee is ACTIVE; EXITED only through a Separation
       else if (f.fixed && current) v = current[U(f.key)] || f.fixed;

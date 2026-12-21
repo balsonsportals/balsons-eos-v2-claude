@@ -69,7 +69,7 @@ var Portals = (function () {
         var rets = ret.filter(function (x) { var i = Records.byDocNo('ST-TIS', x.ISSUE_REF); return i && i.TOOL === t.DOC_NO; }).sort(function (a, b) { return a.CREATED_AT < b.CREATED_AT ? -1 : 1; });
         var last = rets[rets.length - 1], al = alloc.filter(function (x) { return x.TOOL === t.DOC_NO; }).sort(function (a, b) { return a.FROM_DATE < b.FROM_DATE ? -1 : 1; }).pop();
         var status = open ? 'ISSUED' : (last && last.CONDITION !== 'GOOD' ? last.CONDITION : 'AVAILABLE');
-        return { tool: t.DOC_NO, name: t.NAME, category: t.CATEGORY, qty: t.QTY, location: t.LOCATION, status: status, issuedTo: open ? open.ISSUED_TO : '', issueRef: open ? open.DOC_NO : '', since: open ? open.CREATED_AT : '',
+        return { tool: t.DOC_NO, name: t.NAME, category: t.CATEGORY, qty: t.QTY, location: t.LOCATION, picture: t.PICTURE || '', status: status, issuedTo: open ? open.ISSUED_TO : '', issueRef: open ? open.DOC_NO : '', since: open ? open.CREATED_AT : '',
           allocatedTo: al ? (al.ALLOCATED_TO || al.AREA) : '', inspection: Store.inspection(t.DOC_NO) };
       });
     },
@@ -385,21 +385,26 @@ var Portals = (function () {
     var rows = Array.isArray(d.rows) ? d.rows : []; if (!rows.length || rows.length > 2000) fail('INVALID', 'Send 1 to 2000 tools', 400);
     function cat(v) { v = String(v || '').trim().toUpperCase(); var hit = STORE_CATEGORIES.filter(function (c) { var code = c.split(' ')[0]; return v === code || v === c.toUpperCase() || v === c.slice(code.length + 1).toUpperCase(); })[0]; return hit || ''; }
     return Platform.withLock(function () {
-      var t = Records.tbl(MODULES.TOOL), have = {}, now = Records.nowIso(), add = [], refused = [], skipped = [];
-      t.all().forEach(function (x) { have[x.DOC_NO] = 1; });
+      var t = Records.tbl(MODULES.TOOL), have = {}, now = Records.nowIso(), add = [], refused = [], skipped = [], pics = [];
+      t.all().forEach(function (x) { have[x.DOC_NO] = x; });
       rows.forEach(function (r, i) {
-        var id = String(r.tool_id || '').trim().toUpperCase(), name = String(r.name || '').trim(), c = cat(r.category);
+        var id = String(r.tool_id || '').trim().toUpperCase(), name = String(r.name || '').trim(), c = cat(r.category), pic = String(r.picture || '').trim();
         if (!id || !name) { refused.push({ row: i + 1, reason: 'tool ID and name are required' }); return; }
         if (!c) { refused.push({ row: i + 1, id: id, reason: 'category "' + r.category + '" is not one of the 8 Store categories' }); return; }
-        if (have[id]) { skipped.push(id); return; }
+        if (pic && !PICTURE_PATH.test(pic)) { refused.push({ row: i + 1, id: id, reason: 'picture "' + pic + '" must be a site picture path like /tools/' + id + '.jpg' }); return; }
+        if (have[id]) {                                   // existing tools are never changed, except an empty picture may be filled
+          if (pic && have[id] !== 1 && !have[id].PICTURE && Records.live(have[id])) pics.push({ row: have[id], pic: pic });
+          skipped.push(id); return;
+        }
         have[id] = 1;
         add.push({ RECORD_UID: Ids.ulid(), DOC_NO: id, FY: '', DOC_DATE: Records.today(), RECORD_STATE: 'VALID', REVISION_NO: '0', LEGACY_ID: id, SOURCE: 'IMPORT', ROW_VERSION: '1', CREATED_AT: now, CREATED_BY: ctx.user.uid, UPDATED_AT: now, UPDATED_BY: ctx.user.uid,
-          SCHEMA_VERSION: String(MODULE_SCHEMA_VERSION), PROJECT_SITE: CONFIG.PROJECT_SITE, TOOL_ID: id, NAME: name, CATEGORY: c, MAKE: String(r.make || ''), CAPACITY: String(r.capacity || ''), SERIAL_NO: String(r.serial_no || ''), LOCATION: String(r.location || ''), QTY: '0', REMARKS: String(r.remarks || '') });
+          SCHEMA_VERSION: String(MODULE_SCHEMA_VERSION), PROJECT_SITE: CONFIG.PROJECT_SITE, TOOL_ID: id, NAME: name, CATEGORY: c, MAKE: String(r.make || ''), CAPACITY: String(r.capacity || ''), SERIAL_NO: String(r.serial_no || ''), LOCATION: String(r.location || ''), QTY: '0', REMARKS: String(r.remarks || ''), PICTURE: pic });
       });
-      if (refused.length && !d.acceptPartial) return { created: 0, skipped: skipped.length, refused: refused, note: 'Nothing was loaded. Fix the refused rows, or load the rest with acceptPartial.' };
+      if (refused.length && !d.acceptPartial) return { created: 0, skipped: skipped.length, picturesAdded: 0, refused: refused, note: 'Nothing was loaded. Fix the refused rows, or load the rest with acceptPartial.' };
       t.insertMany(add);
-      Audit.appendLocked({ actor: ctx.user.uid, role: ctx.user.role, action: 'store.importTools', entity: 'TOOL', detail: { created: add.length, skipped: skipped.length, refused: refused.length, ids: add.map(function (x) { return x.DOC_NO; }).join(',').slice(0, 20000) } });
-      return { created: add.length, skipped: skipped.length, refused: refused };
+      pics.forEach(function (p) { t.update(p.row.RECORD_UID, { PICTURE: p.pic, ROW_VERSION: String((Number(p.row.ROW_VERSION) || 0) + 1), UPDATED_AT: now, UPDATED_BY: ctx.user.uid }); });
+      Audit.appendLocked({ actor: ctx.user.uid, role: ctx.user.role, action: 'store.importTools', entity: 'TOOL', detail: { created: add.length, skipped: skipped.length, picturesAdded: pics.length, refused: refused.length, ids: add.map(function (x) { return x.DOC_NO; }).join(',').slice(0, 20000), pictures: pics.map(function (p) { return p.row.DOC_NO; }).join(',').slice(0, 20000) } });
+      return { created: add.length, skipped: skipped.length, picturesAdded: pics.length, refused: refused };
     });
   }
   function trace(ctx, d) {

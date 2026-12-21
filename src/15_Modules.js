@@ -20,6 +20,7 @@ var COMMON_COLUMNS = ['RECORD_UID', 'DOC_NO', 'FY', 'DOC_DATE', 'RECORD_STATE', 
 var LINE_COMMON = ['LINE_UID', 'PARENT_UID', 'PARENT_DOC_NO', 'LINE_NO'];
 var MODULE_SCHEMA_VERSION = 1;
 
+var PICTURE_PATH = /^\/tools\/[A-Z0-9-]{3,40}\.jpg$/;   // pictures live with the web app (Content-Security-Policy: own site only)
 function F(key, label, type, extra) { var f = { key: key, label: label, type: type || 'text' }; if (extra) Object.keys(extra).forEach(function (k) { f[k] = extra[k]; }); return f; }
 var REQ = { required: true };
 function req(x) { var o = { required: true }; Object.keys(x || {}).forEach(function (k) { o[k] = x[k]; }); return o; }
@@ -141,7 +142,9 @@ var MODULES = (function () {
   // P3, 20 Dec 2026: keep all 264 tools with their existing IDs, quantity 0 until counted
   add('TOOL', { label: 'Tools', sheet: 'TOOLS', master: true, portal: 'ST', ownId: 'tool_id', title: 'name', fields: [
     F('tool_id', 'Tool ID (existing, kept exactly)', 'text', REQ), F('name', 'Tool name', 'text', REQ), F('category', 'Category', 'select', req({ options: STORE_CATEGORIES })),
-    F('make', 'Make'), F('capacity', 'Size / capacity'), F('serial_no', 'Serial number'), F('location', 'Location'), F('qty', 'Quantity', 'number', { fixedNew: '0' }), F('remarks', 'Remarks')] });
+    F('make', 'Make'), F('capacity', 'Size / capacity'), F('serial_no', 'Serial number'), F('location', 'Location'), F('qty', 'Quantity', 'number', { fixedNew: '0' }), F('remarks', 'Remarks'),
+    // owner 21 Dec 2026: pictures column from the master tools list; pictures are stored with the web app under /tools/
+    F('picture', 'Picture', 'picture', { note: 'Site picture path, e.g. /tools/BHLS-LF-0001.jpg' })] });
   add('ST-TAL', { label: 'Tool allocation', sheet: 'TOOL_ALLOCATIONS', title: 'tool', fields: [
     F('tool', 'Tool', 'ref', req({ ref: 'TOOL' })), F('allocated_to', 'Allocated to (person ID)'), F('area', 'Work area', 'select', { options: AREAS }), F('from_date', 'From', 'date', REQ), F('remarks', 'Remarks')] });
   add('ST-TIS', { label: 'Tool issue', sheet: 'TOOL_ISSUES', title: 'tool', fields: [
