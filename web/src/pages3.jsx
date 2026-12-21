@@ -490,6 +490,12 @@ function Tools({ api, token, user }) {
     setErr(''); try { const d = await api.call('store.importTools', { rows }, token); if (d.refused.length) { setRefused(d.refused); setErr('Nothing was loaded: ' + d.refused.length + ' row(s) need fixing.'); } else { setMsg(d.created + ' tool(s) loaded with quantity 0; ' + d.skipped + ' already there' + (d.picturesAdded ? '; pictures added to ' + d.picturesAdded + ' tool(s) that had none' : '') + '.'); setRows(null); r.reload(); } }
     catch (e) { setErr(friendly(e)); }
   }
+  const [confirm, setConfirm] = useState(''); const [rmsg, setRmsg] = useState(''); const [rerr, setRerr] = useState('');
+  async function reset() {
+    setRmsg(''); setRerr('');
+    try { const d = await api.call('store.resetTools', { confirm }, token); setRmsg(d.archived + ' tool(s) moved to the archive sheet ' + d.archiveSheet + '. The tool list is now empty: load the final list.'); setConfirm(''); r.reload(); }
+    catch (e) { setRerr(friendly(e)); }
+  }
   const list = r.data || [], counts = {}; list.forEach(t => { counts[t.status] = (counts[t.status] || 0) + 1; });
   return (
     <Page title="Tool status" sub={'All tools with their existing IDs. ' + list.length + ' tools · ' + Object.keys(counts).map(k => k + ' ' + counts[k]).join(' · ')}>
@@ -499,6 +505,13 @@ function Tools({ api, token, user }) {
         {rows ? <div className="form-actions"><span>{rows.length} rows ready.</span><button className="btn primary" onClick={load}>Load {rows.length} tools</button></div> : null}
         {msg ? <div className="msg info">{msg}</div> : null}{err ? <div className="msg error">{err}</div> : null}
         {refused.length ? <Table rows={refused.map((x, i) => ({ id: i, ...x }))} cols={[{ k: 'row', h: 'Row' }, { k: 'id', h: 'Tool ID' }, { k: 'reason', h: 'Problem' }]} /> : null}
+      </div> : null}
+      {rmsg ? <div className="msg info" role="status">{rmsg}</div> : null}
+      {user.role === 'ADMIN' && list.length ? <div className="panel"><h3>TEST only: start the tool list again</h3>
+        <p className="muted sm">Moves all {list.length} tools to an archive sheet in the Store TEST workbook (nothing is deleted) and empties the tool list, so the final list can be loaded with its own IDs. Refused if any tool has already been issued, allocated, inspected, sent on a challan or moved at the gate. Type RESET TOOLS to confirm.</p>
+        <div className="form-actions"><input className="text" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="RESET TOOLS" aria-label="Type RESET TOOLS to confirm" />
+          <button className="btn danger" disabled={confirm.trim().toUpperCase() !== 'RESET TOOLS'} onClick={reset}>Reset tool list</button></div>
+        {rerr ? <div className="msg error">{rerr}</div> : null}
       </div> : null}
       <Status loading={r.loading && !r.data} error={r.error} />
       <Table rows={list.map(t => ({ id: t.tool, ...t }))} empty="No tools loaded yet." cols={[{ k: 'picture', h: 'Picture', r: (t) => t.picture ? <Pic src={t.picture} /> : <span className="muted">—</span> }, { k: 'tool', h: 'Tool ID' }, { k: 'name', h: 'Name' }, { k: 'category', h: 'Category' }, { k: 'qty', h: 'Qty' },

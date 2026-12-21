@@ -18,7 +18,8 @@ function makeFakeSpreadsheet(opts) {
   function makeSheet(name) {
     const sh = { name, cells: [], formats: {}, frozen: 0 };
     const api = {
-      getName: () => name,
+      getName: () => sh.name,
+      setName: (n) => { sh.name = n; return api; },
       getLastRow: () => { let n = 0; sh.cells.forEach((r, i) => { if (r && r.some(x => x !== '' && x !== undefined)) n = i + 1; }); return n; },
       getMaxRows: () => Math.max(sh.cells.length, 1000),
       setFrozenRows: (n) => { sh.frozen = n; },

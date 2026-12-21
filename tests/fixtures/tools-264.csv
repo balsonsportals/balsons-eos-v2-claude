@@ -93,10 +93,10 @@ BHLS-PT-0019,Cordless screwdriver,PT,,,/tools/BHLS-PT-0019.jpg,Master list Sr. N
 BHLS-PT-0020,Long tip drill driver,PT,,,/tools/BHLS-PT-0020.jpg,Master list Sr. No 92; Power Tools & Equipment; required 1 piece/nos/set
 BHLS-PT-0021,Electrical mandrel bending machine,PT,,,/tools/BHLS-PT-0021.jpg,Master list Sr. No 93; Power Tools & Equipment; required 1 piece/nos/set
 BHLS-PT-0022,inert gas welding machine (min. 250A),PT,,,/tools/BHLS-PT-0022.jpg,Master list Sr. No 94; Power Tools & Equipment; required 1 piece/nos/set
-BHLS-PT-0023,"bending machine for pipes with diameters Ø 20x3mm, Ø 25x4mm, Ø 30x5mm, Ø 38x6mm, Ø 42x3mm",PT,,,,Master list Sr. No 95; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0023,"bending machine for pipes with diameters Ø 20x3mm, Ø 25x4mm, Ø 30x5mm, Ø 38x6mm, Ø 42x3mm",PT,,,/tools/BHLS-PT-0023.jpg,Master list Sr. No 95; Power Tools & Equipment; required 1 piece/nos/set
 BHLS-PT-0024,electric band saw for cutting hydraulic pipes up to a diameter of 350mm max.,PT,,,/tools/BHLS-PT-0024.jpg,Master list Sr. No 96; Power Tools & Equipment; required 1 piece/nos/set
-BHLS-PT-0025,drilling machine up to a diameter of Ø10mm to 13 mm,PT,drilling machine up to a diameter of Ø10mm,,,Master list Sr. No 97; Power Tools & Equipment; required 1 piece/nos/set
-BHLS-PT-0026,magnetic drill up to Ø20mm including drill set,PT,,,,Master list Sr. No 98; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0025,drilling machine up to a diameter of Ø10mm to 13 mm,PT,drilling machine up to a diameter of Ø10mm,,/tools/BHLS-PT-0025.jpg,Master list Sr. No 97; Power Tools & Equipment; required 1 piece/nos/set
+BHLS-PT-0026,magnetic drill up to Ø20mm including drill set,PT,,,/tools/BHLS-PT-0026.jpg,Master list Sr. No 98; Power Tools & Equipment; required 1 piece/nos/set
 BHLS-PT-0027,"impact drill + drill 10,12,14,16,18,25",PT,,,/tools/BHLS-PT-0027.jpg,Master list Sr. No 99; Power Tools & Equipment; required 1 piece/nos/set
 BHLS-PT-0028,jigsaw,PT,,,/tools/BHLS-PT-0028.jpg,Master list Sr. No 100; Power Tools & Equipment; required 1 piece/nos/set
 BHLS-HF-0002,Socket Wrench,HF,5.5mm- 13mm,,/tools/BHLS-HF-0002.jpg,Master list Sr. No 101; Hardware & Fasteners; required 1 pc
@@ -204,10 +204,10 @@ BHLS-HF-0103,Bit assortment,HF,,,/tools/BHLS-HF-0103.jpg,Master list Sr. No 202;
 BHLS-HF-0104,Shim packs,HF,1 set: 10x0.5mm / 5x1mm / 5x3mm / 5x5mm,,/tools/BHLS-HF-0104.jpg,Master list Sr. No 203; Hardware & Fasteners; required 20 set
 BHLS-HF-0105,Crowbar,HF,,,/tools/BHLS-HF-0105.jpg,Master list Sr. No 204; Hardware & Fasteners; required 5 pc
 BHLS-HF-0106,Workbench with Vice,HF,,,/tools/BHLS-HF-0106.jpg,Master list Sr. No 205; Hardware & Fasteners; required 3 pc
-BHLS-HF-0107,Tube bending device,HF,Manually to Ø 6 - Ø 16 mm,,,Master list Sr. No 206; Hardware & Fasteners; required 1 pc
+BHLS-HF-0107,Tube bending device,HF,Manually to Ø 6 - Ø 16 mm,,/tools/BHLS-HF-0107.jpg,Master list Sr. No 206; Hardware & Fasteners; required 1 pc
 BHLS-HF-0108,Steel square with angle,HF,DIN 858 250mm,,/tools/BHLS-HF-0108.jpg,Master list Sr. No 207; Hardware & Fasteners; required 2 pc
 BHLS-HF-0109,Steel square with angle,HF,DIN 858 500mm,,/tools/BHLS-HF-0109.jpg,Master list Sr. No 208; Hardware & Fasteners; required 2 pc
-BHLS-HF-0110,grain,HF,CV 120 mm,,,Master list Sr. No 209; Hardware & Fasteners; required 1 pc
+BHLS-HF-0110,grain,HF,CV 120 mm,,/tools/BHLS-HF-0110.jpg,Master list Sr. No 209; Hardware & Fasteners; required 1 pc
 BHLS-HF-0111,Cotter pin driver set,HF,,,/tools/BHLS-HF-0111.jpg,Master list Sr. No 210; Hardware & Fasteners; required 1 set
 BHLS-HF-0112,Files 5-pc,HF,250 MM PLAIN,,/tools/BHLS-HF-0112.jpg,Master list Sr. No 211; Hardware & Fasteners; required 1 set
 BHLS-HF-0113,Hand steel brush,HF,,,/tools/BHLS-HF-0113.jpg,Master list Sr. No 212; Hardware & Fasteners; required 5 pc
@@ -231,7 +231,7 @@ BHLS-HF-0130,deburring hand tool,HF,,,/tools/BHLS-HF-0130.jpg,Master list Sr. No
 BHLS-HF-0131,hand brush,HF,,,/tools/BHLS-HF-0131.jpg,Master list Sr. No 230; Hardware & Fasteners; required 1 piece
 BHLS-HF-0132,dustpan,HF,,,/tools/BHLS-HF-0132.jpg,Master list Sr. No 231; Hardware & Fasteners; required 1 piece
 BHLS-HF-0133,pallet truck 2 tons,HF,,,/tools/BHLS-HF-0133.jpg,Master list Sr. No 232; Hardware & Fasteners; required 1 piece
-BHLS-HF-0134,stop angle DIN 858 250mm,HF,,,,Master list Sr. No 233; Hardware & Fasteners; required 2 piece
+BHLS-HF-0134,stop angle DIN 858 250mm,HF,,,/tools/BHLS-HF-0134.jpg,Master list Sr. No 233; Hardware & Fasteners; required 2 piece
 BHLS-HF-0135,stop angle DIN 858 500mm,HF,,,/tools/BHLS-HF-0135.jpg,Master list Sr. No 234; Hardware & Fasteners; required 1 piece
 BHLS-HF-0136,nitrogen pressure intensifier including hoses for filling the hydraulic accumulator with nitrogen,HF,,,/tools/BHLS-HF-0136.jpg,Master list Sr. No 235; Hardware & Fasteners; required 1 piece
 BHLS-HF-0137,wire stripper,HF,,,/tools/BHLS-HF-0137.jpg,Master list Sr. No 236; Hardware & Fasteners; required 2 piece
@@ -249,10 +249,10 @@ BHLS-HF-0148,Stone drill bit SDS max,HF,,,/tools/BHLS-HF-0148.jpg,Master list Sr
 BHLS-HF-0149,Cutting and grinding discs,HF,,,/tools/BHLS-HF-0149.jpg,Master list Sr. No 248; Hardware & Fasteners; required 1 box
 BHLS-HF-0150,Pneumatic screw driver,HF,,,/tools/BHLS-HF-0150.jpg,Master list Sr. No 249; Hardware & Fasteners; required 1 piece/nos/set
 BHLS-HF-0151,Jackhammer,HF,,,/tools/BHLS-HF-0151.jpg,Master list Sr. No 250; Hardware & Fasteners; required 1 piece/nos/set
-BHLS-HF-0152,angle grinder Ø115 + cutting and grinding discs,HF,,,,Master list Sr. No 251; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0152,angle grinder Ø115 + cutting and grinding discs,HF,,,/tools/BHLS-HF-0152.jpg,Master list Sr. No 251; Hardware & Fasteners; required 1 piece/nos/set
 BHLS-HF-0153,angle grinder Ø180 + cutting and grinding discs,HF,,,,Master list Sr. No 252; Hardware & Fasteners; required 1 piece/nos/set
-BHLS-HF-0154,crimping pliers for cable lug 25²,HF,,,,Master list Sr. No 253; Hardware & Fasteners; required 1 piece/nos/set
-BHLS-HF-0155,crimping pliers for cable lug 120²,HF,,,,Master list Sr. No 254; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0154,crimping pliers for cable lug 25²,HF,,,/tools/BHLS-HF-0154.jpg,Master list Sr. No 253; Hardware & Fasteners; required 1 piece/nos/set
+BHLS-HF-0155,crimping pliers for cable lug 120²,HF,,,/tools/BHLS-HF-0155.jpg,Master list Sr. No 254; Hardware & Fasteners; required 1 piece/nos/set
 BHLS-HF-0156,cable cutter up to 120 sqmm,HF,,,/tools/BHLS-HF-0156.jpg,Master list Sr. No 255; Hardware & Fasteners; required 2 piece/nos/set
 BHLS-SF-0001,Safety Helmet (Hard Hat),SF,"EN 397 Certified, high-density ABS shell, 6-point textile suspension, chin strap",,/tools/BHLS-SF-0001.jpg,Master list Sr. No 256; Safety & Consumables; required 50 Pcs
 BHLS-SF-0002,Safety Boots,SF,"EN ISO 20345 S3, steel/composite toe cap, puncture-resistant sole, anti-slip",,/tools/BHLS-SF-0002.jpg,Master list Sr. No 257; Safety & Consumables; required 50 Pair

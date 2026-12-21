@@ -52,6 +52,7 @@ var ACTIONS = {
   'dossier.get':     { perm: 'portal.read', run: function (ctx, d) { return Dossier.get(ctx, d); } },
   'store.tools':     { perm: 'portal.read', run: function (ctx) { Modules.assertPortal(ctx.user, 'ST'); return Portals.Store.toolStatus(); } },
   'store.importTools': { perm: 'portal.write', write: true, run: function (ctx, d) { return Portals.importTools(ctx, d); } },
+  'store.resetTools': { perm: 'portal.write', write: true, run: function (ctx, d) { return Portals.resetTools(ctx, d); } },
   'py.month':        { perm: 'portal.read', run: function (ctx, d) { return Payroll.month(ctx, d); } },
   'py.verify':       { perm: 'portal.write', write: true, run: function (ctx, d) { return Payroll.verify(ctx, d); } },
   'py.preview':      { perm: 'portal.read', run: function (ctx, d) { return Payroll.preview(ctx, d); } },

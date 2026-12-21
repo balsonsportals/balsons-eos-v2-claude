@@ -281,10 +281,10 @@ test('the owner\'s 264-tool load file (21 Dec 2026) loads whole: 264 tools, IDs 
   const rows = lines.slice(1).map(l => { const v = parse(l), o = {}; head.forEach((h, i) => { o[h] = v[i] || ''; }); return o; });
   const r = ok(st('store.importTools', { rows })); assert.strictEqual(r.refused.length, 0, JSON.stringify(r.refused.slice(0, 3))); assert.strictEqual(r.created, 264);
   const tools = ok(st('store.tools')); assert.strictEqual(tools.length, 264); assert.ok(tools.every(t => t.qty === '0' && t.status === 'AVAILABLE'));
-  assert.strictEqual(tools.filter(t => t.picture).length, 252, '252 tools carry a checked picture; 12 had a wrong picture in the sheet and get none');
+  assert.strictEqual(tools.filter(t => t.picture).length, 261, '261 tools carry a checked picture; 3 had a wrong picture in both sheets and get none');
   const fsx = require('fs'), path = require('path');
   tools.filter(t => t.picture).forEach(t => assert.ok(fsx.existsSync(path.join(__dirname, '..', 'web', 'public', t.picture)), t.tool + ' picture file missing'));
-  assert.strictEqual(fsx.readdirSync(path.join(__dirname, '..', 'web', 'public', 'tools')).length, 252, 'no stray picture files');
+  assert.strictEqual(fsx.readdirSync(path.join(__dirname, '..', 'web', 'public', 'tools')).length, 261, 'no stray picture files');
   // loading the same file again changes nothing
   const again = ok(st('store.importTools', { rows })); assert.strictEqual(again.created, 0); assert.strictEqual(again.picturesAdded, 0); assert.strictEqual(again.skipped, 264);
 });
@@ -302,3 +302,35 @@ test('tool pictures: only site picture paths; an existing tool keeps its data an
   assert.strictEqual(code(st('rec.save', { module: 'TOOL', data: { tool_id: 'BHLS-LF-0009', name: 'x', category: 'LF Lifting & Rigging Equipment', picture: 'javascript:alert(1)' } })), 'INVALID');
 });
 
+
+test('TEST tool-list reset (owner 21 Dec 2026): Admin only, typed confirmation, archive not delete, refused once a tool is used, then the final list loads with its own IDs', () => {
+  const { e, st } = setup(); const ad = e.adminCall;
+  ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Old sling', category: 'LF' }, { tool_id: 'BHLS-LF-0002', name: 'Old shackle', category: 'LF' }, { tool_id: 'BHLS-PT-0001', name: 'Old grinder', category: 'PT' }] }));
+  assert.strictEqual(code(st('store.resetTools', { confirm: 'RESET TOOLS' })), 'FORBIDDEN', 'a manager cannot reset');
+  assert.strictEqual(code(ad('store.resetTools', { confirm: 'yes' })), 'CONFIRM_REQUIRED');
+  const r = ok(ad('store.resetTools', { confirm: 'reset tools' }));
+  assert.strictEqual(r.archived, 3); assert.ok(/^TOOLS_ARCHIVE_\d{12}$/.test(r.archiveSheet));
+  assert.strictEqual(ok(st('store.tools')).length, 0);
+  const raw = e.ctx.Platform.portalStore('ST')._raw[r.archiveSheet]; assert.strictEqual(raw.length, 3, 'old rows are kept in the archive');
+  const audit = e.ctx.Platform.store().table('AUDIT_LOG').all().filter(x => x.action === 'store.resetTools'); assert.strictEqual(audit.length, 1);
+  // the same IDs can now be loaded again with the final names
+  ok(st('store.importTools', { rows: [{ tool_id: 'BHLS-LF-0001', name: 'Round sling', category: 'LF' }] }));
+  assert.strictEqual(ok(st('store.tools'))[0].name, 'Round sling');
+  // once a tool is used, no reset
+  make(st, 'ST-TIS', { tool: 'BHLS-LF-0001', issued_to: 'BHLS-EMP-0001', condition_out: 'GOOD' });
+  const used = ad('store.resetTools', { confirm: 'RESET TOOLS' }); assert.strictEqual(code(used), 'TOOLS_IN_USE'); assert.ok(/BHLS-LF-0001/.test(used.error.message));
+  // PROD: never
+  e.ctx.Platform.setProp('ENV', 'PROD'); assert.strictEqual(code(ad('store.resetTools', { confirm: 'RESET TOOLS' })), 'ENV_NOT_TEST');
+});
+
+test('SheetsStore.archive renames the sheet and starts a fresh one with the approved header', () => {
+  const { makeFakeSpreadsheet, richTextApp } = require('./fakes'); const e = makeEnv(); e.ctx.SpreadsheetApp = { newRichTextValue: richTextApp.newRichTextValue };
+  const ss = makeFakeSpreadsheet(); const sc = e.ctx.Modules.schemas('ST');
+  e.ctx.SheetsStore.ensureSheets(ss, sc.schemas); const store = e.ctx.SheetsStore._wrap(ss, sc.schemas, sc.pks);
+  const cols = sc.schemas.TOOLS, row = {}; cols.forEach(c => { row[c] = ''; }); row.RECORD_UID = 'U1'; row.DOC_NO = 'BHLS-LF-0001'; row.NAME = 'Sling';
+  store.table('TOOLS').insert(row); assert.strictEqual(store.table('TOOLS').all().length, 1);
+  assert.strictEqual(store.archive('TOOLS', 'TOOLS_ARCHIVE_202612211200'), 1);
+  assert.strictEqual(store.table('TOOLS').all().length, 0); store.table('TOOLS').insert(row);
+  const arc = ss._sheets.find(x => x.name === 'TOOLS_ARCHIVE_202612211200'); assert.strictEqual(arc.cells[1][cols.indexOf('NAME')], 'Sling');
+  assert.strictEqual(JSON.stringify(ss._sheets.find(x => x.name === 'TOOLS').cells[0]), JSON.stringify(cols));
+});

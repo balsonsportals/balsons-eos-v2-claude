@@ -5,7 +5,7 @@
  */
 var CONFIG = {
   SYSTEM: 'BALSONS EOS V2',
-  VERSION: '2.4.5',                 // v2.<phase>.<build>
+  VERSION: '2.4.6',                 // v2.<phase>.<build>
   COMPANY: 'BHLS',                  // P19: brand prefix
   PROJECT_SITE: 'JTRWF',            // P27: separate field, never inside an ID
   PIN_LENGTH: 6,                    // P15: user ID + 6-digit PIN

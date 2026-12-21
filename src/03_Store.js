@@ -4,6 +4,7 @@
  *  - SheetsStore (Google Sheets, one workbook per portal; this is the Admin workbook)
  * API per table: all(), get(pk), find(fn), insert(row), update(pk, patch), pkName.
  * There is deliberately no delete(): rows are never removed (audit, numbering and history stay intact).
+ * archive(name, newName) moves a whole table aside under a new name and starts it empty (TEST tool-list reset only); the old rows stay readable.
  */
 var PRIMARY_KEYS = { USERS: 'id', SESSIONS: 'id', AUDIT_LOG: 'seq', NUMBER_SEQUENCES: 'seriesKey', NUMBER_GAPS: 'ts', IDEMPOTENCY: 'key', EVENTS: 'id', HANDOVER_TRACE: 'id', EMERGENCY_CONTROLS: 'id', RECON_LOG: 'ts', EXCEPTIONS: 'id', SYSTEM_CONFIG: 'key', RECORDS: 'id' };
 var JSON_COLUMNS = { detail: 1, response: 1, payload: 1, data: 1 };
@@ -40,7 +41,8 @@ var MemoryStore = {
       };
     }
     var cache = {};
-    return { table: function (n) { if (!schemas[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, has: function (n) { return !!schemas[n]; }, _raw: tables, kind: 'memory' };
+    return { table: function (n) { if (!schemas[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, has: function (n) { return !!schemas[n]; }, _raw: tables, kind: 'memory',
+      archive: function (n, newName) { if (!schemas[n]) fail('NO_TABLE', n, 500); if (tables[newName]) fail('DUPLICATE_KEY', newName + ' exists', 409); var k = tables[n].length; tables[newName] = tables[n]; tables[n] = []; return k; } };
   }
 };
 
@@ -144,6 +146,13 @@ var SheetsStore = {
         }
       };
     }
-    return { table: function (n) { if (!schemas[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, has: function (n) { return !!schemas[n]; }, kind: 'sheets', spreadsheet: ss };
+    return { table: function (n) { if (!schemas[n]) fail('NO_TABLE', n, 500); return cache[n] || (cache[n] = api(n)); }, has: function (n) { return !!schemas[n]; }, kind: 'sheets', spreadsheet: ss,
+      archive: function (n, newName) {
+        if (!schemas[n]) fail('NO_TABLE', n, 500); if (ss.getSheetByName(newName)) fail('DUPLICATE_KEY', newName + ' exists', 409);
+        var sh = ss.getSheetByName(n); if (!sh) fail('NO_SHEET', n, 500);
+        var k = Math.max(sh.getLastRow() - 1, 0); sh.setName(newName);
+        var one = {}; one[n] = schemas[n]; SheetsStore.ensureSheets(ss, one);
+        delete cache[n]; SheetsStore.gen++; return k;
+      } };
   }
 };

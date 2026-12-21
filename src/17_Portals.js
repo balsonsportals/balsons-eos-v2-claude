@@ -380,6 +380,26 @@ var Portals = (function () {
     });
   }
   /** P3: load the validated tool list exactly as given (IDs unchanged), quantity 0. Existing IDs are skipped, never overwritten. */
+  /** TEST only, Admin only (owner 21 Dec 2026: "reset ID and rework"): the whole tool list is moved aside to an archive sheet
+   *  (nothing deleted) and an empty tool list starts, so the final master list loads with its own IDs. Refused once any tool
+   *  has been used anywhere (issue, allocation, return, inspection, challan, gate movement...). */
+  function resetTools(ctx, d) {
+    assertTestEnvironment();
+    if (ctx.user.role !== 'ADMIN') fail('FORBIDDEN', 'Only Admin can reset the TEST tool list', 403);
+    if (String(d.confirm || '').trim().toUpperCase() !== 'RESET TOOLS') fail('CONFIRM_REQUIRED', 'Type RESET TOOLS to confirm', 400);
+    return Platform.withLock(function () {
+      var ids = {}; Records.tbl(MODULES.TOOL).all().forEach(function (x) { ids[x.DOC_NO] = 1; });
+      var used = [];
+      function scan(p, sheet) { pstore(p).table(sheet).all().forEach(function (r) { Object.keys(r).forEach(function (c) { if (ids[String(r[c]).trim().toUpperCase()] && used.length < 20) used.push(String(r[c]) + ' in ' + sheet + (r.DOC_NO ? ' ' + r.DOC_NO : '')); }); }); }
+      Modules.forPortal('ST').forEach(function (m) { if (m.key === 'TOOL') return; scan('ST', m.sheet); if (m.lines) scan('ST', m.lines.sheet); });
+      scan('GT', MODULES['GT-TM'].sheet);
+      if (used.length) fail('TOOLS_IN_USE', 'The tool list cannot be reset: tools are already used (' + used.slice(0, 5).join('; ') + (used.length > 5 ? '; …' : '') + ')', 409);
+      var name = 'TOOLS_ARCHIVE_' + Records.nowIso().replace(/[^0-9]/g, '').slice(0, 12);
+      var n = pstore('ST').archive(MODULES.TOOL.sheet, name);
+      Audit.appendLocked({ actor: ctx.user.uid, role: ctx.user.role, action: 'store.resetTools', entity: 'TOOL', detail: { archived: n, archiveSheet: name, env: 'TEST' } });
+      return { archived: n, archiveSheet: name };
+    });
+  }
   function importTools(ctx, d) {
     Modules.assertPortal(ctx.user, 'ST');
     var rows = Array.isArray(d.rows) ? d.rows : []; if (!rows.length || rows.length > 2000) fail('INVALID', 'Send 1 to 2000 tools', 400);
@@ -411,6 +431,6 @@ var Portals = (function () {
     var p = d.portal; Modules.assertPortal(ctx.user, p);
     return Handover.trace(d.query, ctx.user.role === 'ADMIN' ? null : p);
   }
-  return { check: check, afterChange: afterChange, beforeCancel: beforeCancel, beforeApprove: beforeApprove, importTools: importTools, pstore: pstore, extra: extra, flush: flush, inboxList: inboxList, inboxAccept: inboxAccept, inboxReturn: inboxReturn,
+  return { check: check, afterChange: afterChange, beforeCancel: beforeCancel, beforeApprove: beforeApprove, importTools: importTools, resetTools: resetTools, pstore: pstore, extra: extra, flush: flush, inboxList: inboxList, inboxAccept: inboxAccept, inboxReturn: inboxReturn,
     summary: summary, expiring: expiring, attendance: attendance, indentBelowMin: indentBelowMin, trace: trace, Gate: Gate, Store: Store, HANDLERS: HANDLERS };
 })();
