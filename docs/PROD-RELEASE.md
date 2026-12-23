@@ -10,7 +10,7 @@ The code itself refuses to start in PROD without that approval's reference.
 |---|------|-----|--------|
 | G1 | TEST script passed in one pass, sign-off table filled | Owner (MD) | 7 of 8 portals Pass; Payroll payment release to be re-checked live on 2.5.0 |
 | G2 | All fixes from the TEST script are in 2.5.0 and re-checked live in TEST | Claude + owner | 2.5.0 delivered; live re-check after push |
-| G3 | Payroll figures in section 5 | Owner (MD) | Approved by the MD as built, 23 Dec 2026 14:53. Accountant not yet asked: the PF ceiling question in section 5 stays open as a risk |
+| G3 | Payroll figures in section 5 | Owner (MD) | Confirmed 23 Dec 2026 15:37 by the MD on the recommendation, checked against the law in force (section 5) |
 | G4 | Written TEST approval | Owner (MD) | Approved 23 Dec 2026 14:53 ("APPROVED EVERYTHING"), subject to the live re-check of 2.5.0 (G2) |
 | G5 | Separate written PROD approval | Owner (MD) | Approved 23 Dec 2026 14:53. Reference: **MD-APPROVAL-2026-12-23** (used as PROD_APPROVAL_REF) |
 
@@ -83,22 +83,27 @@ Owner, on the PC, in `balsons-eos-v2`:
 | Warning for a sheet turned into a Google table said "Saving still works" | Now says saves into it fail until it is reverted |
 | Background hand-over job could fail when a save held the lock | It waits for its next 5-minute turn instead |
 
-## 5. Payroll figures the accountant must confirm (G3)
+## 5. Payroll figures (confirmed 23 Dec 2026)
 
-These are in one place in the code (`PAYROLL_RULES`, `src/19_Payroll.js`). They are used exactly as approved on 20 Dec 2026 (P6),
-and nothing is changed without the accountant's written answer:
+These are in one place in the code (`PAYROLL_RULES`, `src/19_Payroll.js`). The MD confirmed them on 23 Dec 2026, after a check
+against the rules in force that day. No change to the code was needed.
 
-| Item | Value in the system | Question for the accountant |
+| Item | Value in the system | Rule in force on 23 Dec 2026 |
 |---|---|---|
-| Employee PF | 12% of Basic + DA | Confirm |
-| PF wage ceiling | ₹25,000 | The long-standing EPF wage ceiling is ₹15,000. Confirm which ceiling BALSONS applies |
-| Employer EPS | 8.33% of PF wages | Confirm whether EPS is capped at ₹15,000 wages (maximum ₹1,250) |
-| Employer EPF | 12% − EPS | Confirm |
-| EDLI | 0.5% | Confirm |
-| ESIC employee / employer | 0.75% / 3.25% | Confirm |
-| ESIC wage limit | Gross ₹21,000 or less | Confirm |
-| Overtime | Not paid (site rule, one 12-hour shift) | Confirm |
-| Loss of pay | Monthly rate × paid days ÷ days in month, rounded to the rupee | Confirm |
+| Employee PF | 12% of Basic + DA | 12% |
+| PF wage ceiling | ₹25,000 | ₹25,000 a month from 17 Sep 2026 (Code on Social Security, Chapter III; S.O. 5109(E), 17 Sep 2026; replaced ₹15,000) |
+| Employer EPS | 8.33% of PF wages (up to ₹25,000) | The pension base follows the revised ceiling |
+| Employer EPF | 12% − EPS | As before |
+| EDLI | 0.5% | As before |
+| ESIC employee / employer | 0.75% / 3.25% | Unchanged since 1 Jul 2019 |
+| ESIC wage limit | Gross ₹21,000 or less | ₹21,000 a month, carried into the Code by notifications of 20 Nov 2026 |
+| Overtime | Not paid (site rule, one 12-hour shift) | Owner's site rule |
+| Loss of pay | Monthly rate × paid days ÷ days in month, rounded to the rupee | Owner's rule (P6) |
+
+For BALSONS' accountant to keep an eye on: under the Labour Codes, PF "wages" must be at least half of total pay. If
+allowances are more than 50% of pay, the excess counts as wages for PF. Today's test employee is well inside this (Basic + DA
+₹15,000 of ₹22,000). The system does not add this back by itself, so set each salary structure with Basic + DA at 50% or more.
+If a structure ever needs the add-back, ask for it as a change.
 
 ## 6. Not built (not needed for go-live unless management says so)
 
