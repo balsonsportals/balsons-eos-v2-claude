@@ -31,6 +31,8 @@ var MemoryStore = {
           tables[name].push(r); return copy(r);
         },
         insertMany: function (rows) { var self = this; return rows.map(function (r) { return self.insert(r); }); },
+        append: function (row) { var r = clean(row); tables[name].push(r); return copy(r); },
+        last: function () { var a = tables[name]; return a.length ? copy(a[a.length - 1]) : null; },
         update: function (k, patch) {
           var idx = -1; tables[name].forEach(function (x, i) { if (String(x[pk]) === String(k)) idx = i; });
           if (idx < 0) fail('NOT_FOUND', name + ' ' + k + ' not found', 404);
@@ -78,13 +80,13 @@ var SheetsStore = {
   /** Writes one row as plain text. setValues() turns any text starting with "=" into a formula even in a '@' cell, so such cells
    *  are written as rich text (always literal text). */
   /** Plain-text format for a range. A sheet someone converted into a Google Sheets table refuses number formats on its typed
-   *  columns (seen in TEST, 21 Dec 2026): then saving still works, values are written as literal text, and Admin is told once. */
+   *  columns (seen in TEST, 21 Dec 2026): set-up carries on and Admin is told which sheet to revert; saves into it fail until then. */
   _textFormat: function (rg) {
     // Google reports this error only when the queued change is written, so the write is forced here (sheet set-up only, not on every save)
     try { rg.setNumberFormat('@'); if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.flush) SpreadsheetApp.flush(); return true; }
     catch (e) {
       if (!/typed column/i.test(String(e && e.message))) throw e;
-      try { Recon.raise('HIGH', 'sheets', 'Sheet ' + rg.getSheet().getName() + ' was converted to a Google Sheets table. Saving still works, but revert it to a normal range (table menu, Revert to a normal range) so every cell stays plain text.'); } catch (x) { /* never block the save */ }
+      try { Recon.raise('HIGH', 'sheets', 'Sheet ' + rg.getSheet().getName() + ' was converted to a Google Sheets table. Saves into this sheet fail until it is changed back: open the sheet, table menu, Revert to a normal range.'); } catch (x) { /* never block the save */ }
       return false;
     }
   },
@@ -130,7 +132,14 @@ var SheetsStore = {
         memo = out; memoGen = SheetsStore.gen;
         return out.map(function (o) { return Object.assign({}, o); });
       }
-      function written() { memo = null; SheetsStore.gen++; }
+      // After a write the cache is kept up to date in place (only this table's), so the next read in the same request needs no sheet call.
+      function keep(o) { var d = { _row: o._row }; cols.forEach(function (c) { d[c] = SheetsStore._dec(c, SheetsStore._enc(c, o[c])); }); return d; }
+      function wroteRow(o) {
+        if (!memo || memoGen !== SheetsStore.gen) { memo = null; return; }
+        var d = keep(o), i = memo.findIndex(function (x) { return x._row === o._row; });
+        if (i >= 0) memo[i] = d; else memo.push(d);
+      }
+      function wroteMany() { memo = null; }
       function strip(o) { var r = {}; cols.forEach(function (c) { r[c] = o[c]; }); return r; }
       function line(r) { return cols.map(function (c) { return SheetsStore._enc(c, r[c]); }); }
       return {
@@ -142,7 +151,19 @@ var SheetsStore = {
           var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; });
           if (rows().some(function (x) { return String(x[pk]) === String(r[pk]); })) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409);
           var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, 1, cols.length);
-          SheetsStore._writeRow(rg, line(r)); written(); return r;
+          SheetsStore._writeRow(rg, line(r)); r._row = at; wroteRow(r); return strip(r);
+        },
+        /** Append-only logs (audit): the caller makes the key from last(), under the lock, so no full read for a duplicate check. */
+        append: function (row) {
+          var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; });
+          var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, 1, cols.length);
+          SheetsStore._writeRow(rg, line(r)); r._row = at; wroteRow(r); return strip(r);
+        },
+        /** The last row only: one small read instead of the whole sheet. */
+        last: function () {
+          if (memo && memoGen === SheetsStore.gen) return memo.length ? strip(memo[memo.length - 1]) : null;
+          var n = sh.getLastRow(); if (n < 2) return null;
+          var vals = sh.getRange(n, 1, 1, cols.length).getValues()[0], o = {}; cols.forEach(function (c, j) { o[c] = SheetsStore._dec(c, vals[j]); }); return o;
         },
         /** Many new rows in one write (imports). Keys must be new. */
         insertMany: function (list) {
@@ -151,14 +172,14 @@ var SheetsStore = {
           var out = list.map(function (row) { var r = {}; cols.forEach(function (c) { r[c] = row[c] === undefined ? '' : row[c]; }); if (have[String(r[pk])]) fail('DUPLICATE_KEY', name + ' already has ' + r[pk], 409); have[String(r[pk])] = 1; return r; });
           var at = sh.getLastRow() + 1, rg = sh.getRange(at, 1, out.length, cols.length);
           rg.setNumberFormat('@'); rg.setValues(out.map(function (r) { return line(r).map(function (v) { return (typeof v === 'string' && v.charAt(0) === '=') ? "'" + v : v; }); }));
-          written(); return out;
+          wroteMany(); return out;
         },
         update: function (k, patch) {
           var hit = rows().filter(function (x) { return String(x[pk]) === String(k); })[0];
           if (!hit) fail('NOT_FOUND', name + ' ' + k + ' not found', 404);
           if (patch[pk] !== undefined && String(patch[pk]) !== String(k)) fail('KEY_IMMUTABLE', 'Primary key cannot change', 400);
           Object.keys(patch).forEach(function (c) { if (cols.indexOf(c) < 0) fail('BAD_COLUMN', name + '.' + c, 400); hit[c] = patch[c]; });
-          var ur = sh.getRange(hit._row, 1, 1, cols.length); SheetsStore._writeRow(ur, line(hit)); written();
+          var ur = sh.getRange(hit._row, 1, 1, cols.length); SheetsStore._writeRow(ur, line(hit)); wroteRow(hit);
           return strip(hit);
         }
       };

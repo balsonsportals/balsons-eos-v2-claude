@@ -66,3 +66,19 @@ test('amount in words, Indian system, as on the locked PO and payslips', async (
   assert.strictEqual(inWords(1234567.5), 'Rupees Twelve Lakh Thirty Four Thousand Five Hundred Sixty Seven and Fifty Paise Only');
   assert.strictEqual(inr(61006), '61,006.00');
 });
+
+test('BUSY (lock held, nothing done) is retried by itself; other errors are not', async () => {
+  let n = 0; const waits = [];
+  const api = makeApi('https://x', async () => { n++; return n < 3 ? res({ ok: false, error: { code: 'BUSY', message: 'busy' } }, 503) : res({ ok: true, data: 7 }); }, async (ms) => { waits.push(ms); });
+  assert.strictEqual(await api.call('rec.save', {}), 7); assert.strictEqual(n, 3); assert.deepStrictEqual(waits, [2000, 4000]);
+  let m = 0; const api2 = makeApi('https://x', async () => { m++; return res({ ok: false, error: { code: 'INVALID', message: 'no' } }, 400); }, async () => {});
+  await assert.rejects(api2.call('rec.save', {}), /no/); assert.strictEqual(m, 1);
+  let k = 0; const api3 = makeApi('https://x', async () => { k++; return res({ ok: false, error: { code: 'BUSY', message: 'busy' } }, 503); }, async () => {});
+  await assert.rejects(api3.call('rec.save', {}), (e) => e.code === 'BUSY'); assert.strictEqual(k, 4);
+});
+
+test('H14 below-minimum list pre-fills the indent quantity with the shortfall (editable)', async () => {
+  const { prefillFromInbox } = await import('../src/lib/portal.js');
+  const p = prefillFromInbox({ code: 'H14', payload: { lines: [{ item: 'BHLS-ITM-0001', description: 'Shackle 10T', available: 3, minStock: 5, unit: 'nos' }] } });
+  assert.strictEqual(p.lines[0].qty, '2'); assert.strictEqual(p.lines[0].unit, 'nos');
+});

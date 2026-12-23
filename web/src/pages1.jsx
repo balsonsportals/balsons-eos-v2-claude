@@ -63,7 +63,7 @@ export function Roles({ api, token }) {
   const r = useLoad(api, token, 'admin.roles.view');
   const d = r.data;
   return (
-    <Page title="Roles and permissions" sub="As built in the system. Permissions are added with each portal, together with its approved permission matrix. Admin never holds a financial approval.">
+    <Page title="Roles and permissions" sub="As built in the system. Financial approvals follow the delegation of powers: the MD (Admin) approves purchase orders, PO amendments, stock adjustments, outward challans, cash advances and payroll adjustments (P7); the Payroll Approver approves payroll runs and releases payments (P2). Nobody approves a record they made.">
       <Status loading={r.loading && !d} error={r.error} />
       {d ? <>
         <h3>Roles</h3>

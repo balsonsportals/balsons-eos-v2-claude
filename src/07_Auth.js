@@ -115,17 +115,18 @@ var Auth = (function () {
 
   function resolve(token) {
     if (!token || typeof token !== 'string') fail('NO_SESSION', 'Sign in required', 401);
-    return Platform.withLock(function () {
-      var sessions = Platform.store().table('SESSIONS'), h = Util.sha256Hex(token), now = Platform.now();
-      var s = sessions.find(function (x) { return x.tokenHash === h; })[0];
-      if (!s || s.revokedAt) fail('NO_SESSION', 'Sign in required', 401);
-      if (Date.parse(s.expiresAt) <= now) { sessions.update(s.id, { revokedAt: Util.iso(now), revokeReason: 'EXPIRED' }); fail('SESSION_EXPIRED', 'Session expired. Sign in again.', 401); }
-      if (now - Date.parse(s.lastSeen) > CONFIG.IDLE_MINUTES * 60000) { sessions.update(s.id, { revokedAt: Util.iso(now), revokeReason: 'IDLE' }); fail('SESSION_IDLE', 'Signed out after inactivity', 401); }
-      var u = Platform.store().table('USERS').get(s.userId);
-      if (!u || u.status !== 'ACTIVE') { sessions.update(s.id, { revokedAt: Util.iso(now), revokeReason: 'USER_INACTIVE' }); fail('NO_SESSION', 'Sign in required', 401); }
-      sessions.update(s.id, { lastSeen: Util.iso(now) });
-      return { user: u, session: s };
-    });
+    // Checked WITHOUT the write lock, so reading a screen never waits behind someone else's save (TEST, 21 Dec 2026: lock time-outs).
+    // Writes here are housekeeping only and are skipped if the lock is busy: the checks themselves never depend on them.
+    var sessions = Platform.store().table('SESSIONS'), h = Util.sha256Hex(token), now = Platform.now();
+    var s = sessions.find(function (x) { return x.tokenHash === h; })[0];
+    function mark(patch) { Platform.tryLock(function () { var cur = sessions.get(s.id); if (cur && !cur.revokedAt) sessions.update(s.id, patch); }, 2000); }
+    if (!s || s.revokedAt) fail('NO_SESSION', 'Sign in required', 401);
+    if (Date.parse(s.expiresAt) <= now) { mark({ revokedAt: Util.iso(now), revokeReason: 'EXPIRED' }); fail('SESSION_EXPIRED', 'Session expired. Sign in again.', 401); }
+    if (now - Date.parse(s.lastSeen) > CONFIG.IDLE_MINUTES * 60000) { mark({ revokedAt: Util.iso(now), revokeReason: 'IDLE' }); fail('SESSION_IDLE', 'Signed out after inactivity', 401); }
+    var u = Platform.store().table('USERS').get(s.userId);
+    if (!u || u.status !== 'ACTIVE') { mark({ revokedAt: Util.iso(now), revokeReason: 'USER_INACTIVE' }); fail('NO_SESSION', 'Sign in required', 401); }
+    if (now - Date.parse(s.lastSeen) >= CONFIG.TOUCH_SECONDS * 1000) mark({ lastSeen: Util.iso(now) });   // at most once a minute
+    return { user: u, session: s };
   }
   function logout(ctx) {
     return Platform.withLock(function () {

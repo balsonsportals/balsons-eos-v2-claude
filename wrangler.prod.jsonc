@@ -1,0 +1,10 @@
+{
+  // Cloudflare Worker for the PROD web app. Used only after the separate written PROD approval (see docs/PROD-RELEASE.md).
+  // Build it with: VITE_ENV_LABEL=PROD and VITE_API_URL=<the PROD Apps Script web app address> (Cloudflare build variables).
+  "name": "balsons-eos-v2-prod",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./web/dist",
+    "not_found_handling": "single-page-application"
+  }
+}

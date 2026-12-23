@@ -18,14 +18,14 @@ var Audit = (function () {
   }
   function appendLocked(ev) {
     var t = Platform.store().table('AUDIT_LOG');
-    var all = t.all(); var last = all.length ? all[all.length - 1] : null;
+    var last = t.last();                 // one row, not the whole (ever-growing) log
     var row = {
       seq: last ? Number(last.seq) + 1 : 1, ts: Util.iso(Platform.now()), actor: ev.actor || 'SYSTEM', role: ev.role || '', action: ev.action,
       entity: ev.entity || '', entityId: ev.entityId || '', outcome: ev.outcome || 'OK', detail: JSON.stringify(redact(ev.detail || {})),
       prevHash: last ? last.hash : 'GENESIS'
     };
     row.hash = rowHash(row);
-    t.insert(row); return row;
+    t.append(row); return row;
   }
   function verify() {
     var rows = Platform.store().table('AUDIT_LOG').all(), prev = 'GENESIS', bad = [];

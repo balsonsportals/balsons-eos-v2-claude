@@ -44,8 +44,8 @@ var Portals = (function () {
     items: function () { return Records.tbl(MODULES.ITM).find(function (r) { return Records.live(r); }); },
     movements: function () {
       var mv = {};
-      function add(item, k, q) { var o = mv[item] || (mv[item] = { received: 0, issued: 0, returned: 0, adjusted: 0 }); o[k] += q; }
-      [['ST-GRN', 'received', 'qty_accepted', null], ['ST-ISS', 'issued', 'qty', null], ['ST-RET', 'returned', 'qty', 'GOOD'], ['ST-ADJ', 'adjusted', 'qty_change', 'APPROVED'], ['ST-CHL', 'issued', 'qty', 'APPROVED']].forEach(function (s) {
+      function add(item, k, q) { var o = mv[item] || (mv[item] = { received: 0, issued: 0, challan: 0, returned: 0, adjusted: 0 }); o[k] += q; }
+      [['ST-GRN', 'received', 'qty_accepted', null], ['ST-ISS', 'issued', 'qty', null], ['ST-RET', 'returned', 'qty', 'GOOD'], ['ST-ADJ', 'adjusted', 'qty_change', 'APPROVED'], ['ST-CHL', 'challan', 'qty', 'APPROVED']].forEach(function (s) {
         var m = MODULES[s[0]];
         Records.tbl(m).find(function (r) { return s[3] === 'APPROVED' ? (r.RECORD_STATE === 'APPROVED' || r.RECORD_STATE === 'COMPLETED') : Records.live(r); }).forEach(function (r) {
           Records.linesOf(m, r.RECORD_UID).forEach(function (l) { if (s[3] === 'GOOD' && l.condition !== 'GOOD') return; if (s[0] === 'ST-CHL' && !/^BHLS-ITM-/.test(l.item || '')) return; add(l.item, s[1], Number(l[s[2]]) || 0); });
@@ -53,7 +53,7 @@ var Portals = (function () {
       });
       return mv;
     },
-    available: function (mv, item) { var o = mv[item] || { received: 0, issued: 0, returned: 0, adjusted: 0 }; return o.received - o.issued + o.returned + o.adjusted; },
+    available: function (mv, item) { var o = mv[item] || { received: 0, issued: 0, challan: 0, returned: 0, adjusted: 0 }; return o.received - o.issued - o.challan + o.returned + o.adjusted; },
     inspection: function (item) {
       var rows = Records.tbl(MODULES['ST-INS']).find(function (r) { return r.ITEM === item && Records.live(r); }).sort(function (a, b) { return a.INSPECTION_DATE < b.INSPECTION_DATE ? -1 : 1; });
       if (!rows.length) return null;
@@ -76,8 +76,8 @@ var Portals = (function () {
     stock: function () {
       var mv = Store.movements();
       return Store.items().map(function (r) {
-        var o = mv[r.DOC_NO] || { received: 0, issued: 0, returned: 0, adjusted: 0 }, avail = Store.available(mv, r.DOC_NO), min = r.MIN_STOCK === '' ? null : Number(r.MIN_STOCK);
-        return { item: r.DOC_NO, name: r.NAME, category: r.CATEGORY, unit: r.UNIT, received: o.received, issued: o.issued, returned: o.returned, adjusted: o.adjusted, available: avail,
+        var o = mv[r.DOC_NO] || { received: 0, issued: 0, challan: 0, returned: 0, adjusted: 0 }, avail = Store.available(mv, r.DOC_NO), min = r.MIN_STOCK === '' ? null : Number(r.MIN_STOCK);
+        return { item: r.DOC_NO, name: r.NAME, category: r.CATEGORY, unit: r.UNIT, received: o.received, issued: o.issued, challan: o.challan, returned: o.returned, adjusted: o.adjusted, available: avail,
           minStock: min, belowMin: min !== null && avail < min, inspection: Store.inspection(r.DOC_NO) };
       });
     }

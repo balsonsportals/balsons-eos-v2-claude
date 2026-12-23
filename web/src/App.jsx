@@ -7,11 +7,17 @@ import Shell from './Shell.jsx';
 
 // Public TEST web-app address (not a secret). A build setting can override it; the PROD address is set only after written approval.
 const TEST_API_URL = 'https://script.google.com/macros/s/AKfycbz8aCjcAR6ds6tOvG_VAAJCmrY9VE8RXcpHo0w7IF2vdOWYKfJZMEK14dYJuczIAmsIDg/exec';
-const API_URL = import.meta.env.VITE_API_URL || TEST_API_URL;
 const ENV_LABEL = import.meta.env.VITE_ENV_LABEL || 'TEST';
+// A PROD build never falls back to the TEST address: without VITE_API_URL it shows "The system address is not set up".
+const API_URL = import.meta.env.VITE_API_URL || (ENV_LABEL === 'TEST' ? TEST_API_URL : '');
+
+const ENDED = { NO_SESSION: 1, SESSION_EXPIRED: 1, SESSION_IDLE: 1 };
 
 export default function App() {
-  const api = useMemo(() => makeApi(API_URL), []);
+  const ended = useRef(null);
+  // Every call goes through here: if the server says the session has ended, the page goes straight back to sign-in
+  // instead of leaving the menu on screen with an error line (TEST, 21 Dec 2026).
+  const api = useMemo(() => { const raw = makeApi(API_URL); return { call: (a, d, t, k) => raw.call(a, d, t, k).catch(e => { if (t && ENDED[e.code] && ended.current) ended.current(friendly(e)); throw e; }) }; }, []);
   const store = useMemo(() => makeSessionStore(), []);
   const [session, setSession] = useState(() => { const s = store.load(); return s && !isExpired(s, Date.now()) ? s : null; });
   const [notice, setNotice] = useState('');
@@ -22,6 +28,7 @@ export default function App() {
     store.clear(); setSession(null); setNotice(why || '');
     if (s) { try { await api.call('auth.logout', {}, s.token); } catch (e) { /* the server also ends it on idle */ } }
   }, [api, store]);
+  ended.current = (why) => { store.clear(); setSession(null); setNotice(why || 'Your session has ended. Please sign in again.'); };
 
   // Any use of the page counts as activity; the server enforces the same limit independently.
   useEffect(() => {
@@ -39,7 +46,7 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
     api.call('auth.me', {}, session.token).then(u => { const s = { ...session, user: u }; store.save(s); setSession(s); })
-      .catch(e => { if (e.code === 'NO_SESSION' || e.code === 'SESSION_EXPIRED') signOut(friendly(e)); });
+      .catch(() => { /* an ended session is handled by the api wrapper above */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

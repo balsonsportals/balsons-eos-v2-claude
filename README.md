@@ -1,6 +1,7 @@
-# BALSONS EOS V2 - Phase 1 backend foundation (TEST only)
+# BALSONS EOS V2 - Enterprise Operating System (version 2.5.0)
 
-Status: built and tested offline on 19 Dec 2026. **Not yet deployed anywhere.** No PROD, no migration, no import; v1.0 is untouched.
+Status 23 Dec 2026: all seven portals and Admin run in TEST; the one-pass TEST script is passed. The code is ready for PROD but
+**PROD needs management's separate written approval**; the steps are in [docs/PROD-RELEASE.md](docs/PROD-RELEASE.md). v1.0 is untouched.
 Management approval to start: 19 Dec 2026 (decision G1). GitHub account: balsonsportals@gmail.com (P11, part).
 
 ## What is here
@@ -32,7 +33,8 @@ npm run check       # secret / old-numbering policy check, then the tests
 
 After the one-time setup below, nothing is done by hand: every push is tested; a push to `test` is deployed to TEST, the system
 bootstraps itself (workbook, pepper, first Admin, triggers) and runs its own in-Google self-test; a nightly job re-checks health.
-`main` runs tests only, because **PROD deployment is not authorised**.
+`main` runs tests only. A push to `prod` deploys PROD only with the written-approval reference and the owner's Approve click
+(see docs/PROD-RELEASE.md).
 
 One-time, cannot be automated by anyone but the account owner (three approvals, about ten minutes):
 1. `npx @google/clasp login` as balsonsportals@gmail.com, and switch ON the Apps Script API at https://script.google.com/home/usersettings.

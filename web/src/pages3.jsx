@@ -12,7 +12,7 @@ const PNAME = { GT: 'Gate', HR: 'HR', PY: 'Payroll', ST: 'Store', PU: 'Purchase'
 const StateBadge = ({ s }) => <Badge kind={STATE_KIND[s]}>{STATE_WORD[s] || s}</Badge>;
 
 // ---------- workspace: one portal ----------
-export function PortalWorkspace({ api, token, user, portal, page, setPage, inlineNav, onMeta }) {
+export function PortalWorkspace({ api, token, user, portal, page, setPage, inlineNav, onMeta, reset }) {
   const meta = useLoad(api, token, 'portal.meta', { portal });
   useEffect(() => { if (onMeta && meta.data) onMeta(meta.data); }, [meta.data, onMeta]);
   const [prefill, setPrefill] = useState(null);
@@ -25,6 +25,7 @@ export function PortalWorkspace({ api, token, user, portal, page, setPage, inlin
   return (
     <div>
       {inlineNav ? <div className="chips">{pages.map(p => <button key={p.id} className={'chip' + (page === p.id ? ' on' : '') + (p.waiting ? ' wait' : '')} onClick={() => go(p.id)}>{p.label}</button>)}</div> : null}
+      <div key={nonce + ':' + (reset || 0)}>
       {page === 'dash' ? <PortalDash api={api} token={token} meta={m} go={go} /> : null}
       {page === 'inbox' ? <Inbox api={api} token={token} meta={m} go={go} /> : null}
       {page === 'muster' ? <Muster api={api} token={token} /> : null}
@@ -37,7 +38,8 @@ export function PortalWorkspace({ api, token, user, portal, page, setPage, inlin
       {page === 'approvals' ? <Approvals api={api} token={token} user={user} /> : null}
       {page === 'tools' ? <Tools api={api} token={token} user={user} /> : null}
       {page === 'verify' ? <VerifyAttendance api={api} token={token} user={user} /> : null}
-      {mod ? <ModulePage key={mod.key + ':' + nonce} api={api} token={token} user={user} meta={m} mod={mod} prefill={prefill} clearPrefill={() => setPrefill(null)} go={go} /> : null}
+      {mod ? <ModulePage key={mod.key} api={api} token={token} user={user} meta={m} mod={mod} prefill={prefill} clearPrefill={() => setPrefill(null)} go={go} /> : null}
+      </div>
     </div>
   );
 }
@@ -155,19 +157,29 @@ function RecordForm({ api, token, mod, rec, prefill, onDone }) {
   const set = (k) => (v) => setData(d => ({ ...d, [k]: v }));
   const setLine = (i, k, v) => setLines(ls => ls.map((l, j) => j === i ? { ...l, [k]: v } : l));
   const masterEdit = rec && mod.master && rec.state === 'VALID';
+  // If the save worked but the submit was refused, the record now exists as a draft: the next press corrects THAT draft
+  // instead of making a second number (TEST, 21 Dec 2026: TIS-0002, MD-0001, GT-IN-0003, GT-MOUT-0001 were left behind).
+  const [draft, setDraft] = useState(null);
+  const cur = draft || rec;
   async function save(andSubmit) {
     setErr(''); setBusy(andSubmit ? 'submit' : 'save');
+    let r = null;
     try {
-      let r = await api.call('rec.save', { module: mod.key, uid: rec ? rec.uid : undefined, rowVersion: rec ? rec.rowVersion : undefined, docDate, data, lines, sourceEvent: prefill ? prefill.sourceEvent : undefined }, token, rec ? undefined : idem());
+      r = await api.call('rec.save', { module: mod.key, uid: cur ? cur.uid : undefined, rowVersion: cur ? cur.rowVersion : undefined, docDate, data, lines, sourceEvent: prefill ? prefill.sourceEvent : undefined }, token, cur ? undefined : idem());
       if (andSubmit) r = await api.call('rec.submit', { module: mod.key, uid: r.uid, rowVersion: r.rowVersion }, token);
       onDone(r);
-    } catch (e) { setErr(e.message && e.code === 'INVALID' ? e.message : friendly(e)); setBusy(''); }
+    } catch (e) {
+      const why = e.message && e.code === 'INVALID' ? e.message : friendly(e);
+      if (r && r.uid) setDraft({ uid: r.uid, rowVersion: r.rowVersion, docNo: r.docNo });
+      setErr(r && r.uid ? why + ' — kept as draft ' + r.docNo + '. Correct it and press the button again; no new number is made.' : why);
+      setBusy('');
+    }
   }
   return (
-    <Page title={(rec ? (masterEdit ? 'Change ' : 'Edit ') + rec.docNo : 'New ' + (/^[A-Z]{2,}/.test(mod.label) ? mod.label : mod.label.toLowerCase()))} sub={prefill ? 'From Inbox item ' + prefill.sourceRef + ' — check every line before you submit.' : mod.note}>
+    <Page title={(cur ? (masterEdit ? 'Change ' : 'Edit ') + cur.docNo : 'New ' + (/^[A-Z]{2,}/.test(mod.label) ? mod.label : mod.label.toLowerCase()))} sub={prefill ? 'From Inbox item ' + prefill.sourceRef + ' — check every line before you submit.' : mod.note}>
       <form className="panel form" onSubmit={e => { e.preventDefault(); save(!masterEdit); }}>
         <div className="grid2">
-          {!rec ? <div className="field"><label htmlFor="docdate">Date</label><input id="docdate" className="text" type="date" value={docDate} onChange={e => setDocDate(e.target.value)} /></div> : null}
+          {!cur ? <div className="field"><label htmlFor="docdate">Date</label><input id="docdate" className="text" type="date" value={docDate} onChange={e => setDocDate(e.target.value)} /></div> : null}
           {mod.fields.filter(f => !f.system).map(f => (
             <div key={f.key} className={'field' + (f.type === 'textarea' ? ' wide' : '')}>
               <label htmlFor={'f-' + f.key}>{f.label}{f.required ? <span className="req"> *</span> : null}</label>
@@ -191,6 +203,25 @@ function RecordForm({ api, token, mod, rec, prefill, onDone }) {
         </div>
       </form>
     </Page>
+  );
+}
+
+// Payroll calculation stored with a run line or payslip: shown as readable tables, never as raw text (TEST, 21 Dec 2026).
+function calcOf(v) { if (!v || typeof v !== 'string' || v.charAt(0) !== '{') return null; try { const c = JSON.parse(v); return c && (c.earnings || c.deductions) ? c : null; } catch (e) { return null; } }
+function CalcPanel({ c }) {
+  const sum = (a, k) => (a || []).reduce((t, x) => t + (Number(x[k]) || 0), 0);
+  return (
+    <div className="panel"><h3>Calculation</h3>
+      <div className="table-wrap"><table className="table"><thead><tr><th>Earnings</th><th>Monthly rate (₹)</th><th>Earned (₹)</th></tr></thead>
+        <tbody>{(c.earnings || []).map((e, i) => <tr key={i}><td>{e.name}</td><td>{inr(e.rate)}</td><td>{inr(e.earned)}</td></tr>)}
+          <tr><td><b>Gross earnings</b></td><td /><td><b>{inr(sum(c.earnings, 'earned'))}</b></td></tr></tbody></table></div>
+      <div className="table-wrap"><table className="table"><thead><tr><th>Deductions</th><th>Amount (₹)</th></tr></thead>
+        <tbody>{(c.deductions || []).map((d, i) => <tr key={i}><td>{d.name}</td><td>{d.amount === null ? d.text : inr(d.amount)}</td></tr>)}
+          <tr><td><b>Total deductions</b></td><td><b>{inr(sum(c.deductions, 'amount'))}</b></td></tr></tbody></table></div>
+      {(c.employer || []).length ? <div className="table-wrap"><table className="table"><thead><tr><th>Paid by BALSONS on top of pay</th><th>Amount (₹)</th></tr></thead>
+        <tbody>{c.employer.map((d, i) => <tr key={i}><td>{d.name}</td><td>{d.amount === null ? d.text : inr(d.amount)}</td></tr>)}</tbody></table></div> : null}
+      {(c.notes || []).map((n, i) => <p key={i} className="muted sm">{n}</p>)}
+    </div>
   );
 }
 
@@ -222,7 +253,8 @@ function RecordView({ api, token, user, mod, uid, back, edit, go }) {
       </>}>
       <div className="state-line"><StateBadge s={x.state} />{x.reason ? <span className="muted">{x.reason}</span> : null}</div>
       {err ? <div className="msg error" role="alert">{err}</div> : null}
-      <div className="panel"><dl className="dl">{mod.fields.map(f => <React.Fragment key={f.key}><dt>{f.label}</dt><dd>{fmt(f, x.data[f.key]) || <span className="muted">—</span>}</dd></React.Fragment>)}</dl></div>
+      <div className="panel"><dl className="dl">{mod.fields.filter(f => !(f.key === 'detail' && calcOf(x.data.detail))).map(f => <React.Fragment key={f.key}><dt>{f.label}</dt><dd>{fmt(f, x.data[f.key]) || <span className="muted">—</span>}</dd></React.Fragment>)}</dl></div>
+      {calcOf(x.data.detail) ? <CalcPanel c={calcOf(x.data.detail)} /> : null}
       {x.lines && x.lines.length ? <><h3>Lines</h3><Table rows={x.lines.map((l, i) => ({ id: i, n: i + 1, ...l }))} cols={[{ k: 'n', h: '#' }].concat(mod.lines.filter(f => f.key !== 'detail').map(f => ({ k: f.key, h: f.label, r: f.type === 'money' ? (l) => inr(l[f.key]) : undefined })))} /></> : null}
       {x.extra && x.extra.score !== undefined ? <div className="panel"><strong>Average score {x.extra.score} / 5</strong></div> : null}
       {x.extra && x.extra.challan ? <div className="panel"><h3>Challan {x.extra.challan.challanRef}</h3><Payload p={x.extra.challan} /></div> : null}
@@ -363,12 +395,12 @@ function Stock({ api, token }) {
   const r = useLoad(api, token, 'store.stock'); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   async function indent() { setErr(''); setMsg(''); try { const d = await api.call('store.indentBelowMin', {}, token); setMsg(d.items + ' item(s) sent to Purchase as an indent request (H14).'); } catch (e) { setErr(friendly(e)); } }
   return (
-    <Page title="Stock" sub="Accepted GRN − issues + good returns + approved adjustments. Available, issued and returned shown separately."
+    <Page title="Stock" sub="Available = accepted GRN − issues − approved outward challans + good returns + approved adjustments. Figures are read fresh each time you open this screen or press Refresh."
       actions={<><button className="btn ghost dark" onClick={r.reload}>Refresh</button><button className="btn primary" onClick={indent}>Send below-minimum list to Purchase</button></>}>
       {msg ? <div className="msg info">{msg}</div> : null}{err ? <div className="msg error">{err}</div> : null}
       <Status loading={r.loading && !r.data} error={r.error} />
       <Table rows={(r.data || []).map(x => ({ id: x.item, ...x }))} empty="No items yet." cols={[{ k: 'item', h: 'Item' }, { k: 'name', h: 'Name' }, { k: 'category', h: 'Category' }, { k: 'unit', h: 'Unit' },
-        { k: 'received', h: 'Received' }, { k: 'issued', h: 'Issued' }, { k: 'returned', h: 'Returned' }, { k: 'available', h: 'Available', r: (x) => x.belowMin ? <Badge kind="warn">{x.available} (min {x.minStock})</Badge> : x.available },
+        { k: 'received', h: 'Received' }, { k: 'issued', h: 'Issued' }, { k: 'challan', h: 'Out on challan' }, { k: 'returned', h: 'Returned' }, { k: 'adjusted', h: 'Adjusted', r: (x) => x.adjusted > 0 ? '+' + x.adjusted : x.adjusted }, { k: 'available', h: 'Available', r: (x) => x.belowMin ? <Badge kind="warn">{x.available} (min {x.minStock})</Badge> : x.available },
         { k: 'insp', h: 'Inspection', r: (x) => x.inspection ? (x.inspection.ok ? 'Due ' + dmy(x.inspection.nextDue) : <Badge kind="bad">{x.inspection.result === 'FAIL' ? 'FAILED' : 'OVERDUE'} · cannot issue</Badge>) : '—' }]} />
     </Page>
   );

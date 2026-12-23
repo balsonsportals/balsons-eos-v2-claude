@@ -6,7 +6,7 @@ const code = (fn) => { try { fn(); } catch (e) { return e.code || e.message; } r
 function sheetsEnv(opts) {
   const e = makeEnv(), ss = makeFakeSpreadsheet(opts); e.ctx.SpreadsheetApp = Object.assign({}, e.ctx.SpreadsheetApp, richTextApp);
   e.ctx.SheetsStore.ensureSheets(ss);
-  const store = e.ctx.SheetsStore._wrap(ss); e.ctx.Platform.useStore(store);
+  const store = e.ctx.SheetsStore._wrap(ss); e.ctx.Platform.useStore(store); store.__e = e;
   return { e, ss, store };
 }
 
@@ -21,9 +21,9 @@ test('SheetsStore: every approved sheet is created with its header; a changed he
 test('SheetsStore: IDs, dates, hashes, booleans, numbers and "=..." text survive a round trip', () => {
   const { store } = sheetsEnv(); const t = store.table('USERS');
   const row = { id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', uid: 'BHLS-USR-0001', name: '=HYPERLINK("x")', role: 'ADMIN', status: 'ACTIVE', pinHash: '0123456789012345678901234567890123456789012345678901234567890123', pinSalt: '00112233445566778899aabbccddeeff', pinIter: 60000, mustChangePin: true, failCount: 0, lockedUntil: '', lastLogin: '', createdAt: '2026-12-19T08:30:00.000Z', createdBy: 'SYSTEM', rowVersion: 1, projectSite: 'JTRWF', login: 'MGR.GATE' };
-  t.insert(row); const back = t.get('01ARZ3NDEKTSV4RRFFQ69G5FAV');
+  const e = store.__e; t.insert(row); e.ctx.SheetsStore.gen++; const back = t.get('01ARZ3NDEKTSV4RRFFQ69G5FAV');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(back)), row);
-  t.update(row.id, { failCount: 3, mustChangePin: false, rowVersion: 2 });
+  t.update(row.id, { failCount: 3, mustChangePin: false, rowVersion: 2 }); e.ctx.SheetsStore.gen++;
   const b2 = t.get(row.id); assert.strictEqual(b2.failCount, 3); assert.strictEqual(b2.mustChangePin, false); assert.strictEqual(b2.name, '=HYPERLINK("x")');
 });
 
@@ -44,6 +44,7 @@ test('the whole in-Google scenario passes on the Sheets store (fake Google with 
 test('without the plain-text format the fake Google would damage data (proves the format matters)', () => {
   const e = makeEnv(), ss = makeFakeSpreadsheet({ noTextFormat: true }); e.ctx.SpreadsheetApp = richTextApp; e.ctx.SheetsStore.ensureSheets(ss);
   const store = e.ctx.SheetsStore._wrap(ss); store.table('SYSTEM_CONFIG').insert({ key: 'K', value: '=1+1', updatedAt: '0001' });
+  e.ctx.SheetsStore.gen++;                                                                  // read the cells, not the cache
   assert.notStrictEqual(store.table('SYSTEM_CONFIG').get('K').updatedAt, '0001');   // "0001" would silently become the number 1
 });
 
@@ -61,12 +62,12 @@ test('rows written by 2.4.10 (stray apostrophe kept by Google in plain-text cell
 });
 
 test('regression (found in real Google): text starting with "=" stays literal text in a plain-text cell, on insert and update', () => {
-  const { store } = sheetsEnv(); const t = store.table('SYSTEM_CONFIG');
+  const { store, e } = sheetsEnv(); const t = store.table('SYSTEM_CONFIG'), g = () => { e.ctx.SheetsStore.gen++; return t.get('F1'); };
   t.insert({ key: 'F1', value: '=1+1', updatedAt: '0001' });
-  assert.strictEqual(t.get('F1').value, '=1+1');
+  assert.strictEqual(g().value, '=1+1');
   t.update('F1', { value: '=SUM(A1:A2)' });
-  assert.strictEqual(t.get('F1').value, '=SUM(A1:A2)');
-  t.update('F1', { value: 'plain' }); assert.strictEqual(t.get('F1').value, 'plain');
+  assert.strictEqual(g().value, '=SUM(A1:A2)');
+  t.update('F1', { value: 'plain' }); assert.strictEqual(g().value, 'plain');
 });
 
 test('an existing sheet with the older, shorter header is extended on the right; a changed header is still refused', () => {
@@ -111,4 +112,21 @@ test('a sheet converted into a Google Sheets table: set-up (deploy) reports it a
   const cols = sc.schemas.ISSUES, row = {}; cols.forEach(c => { row[c] = ''; }); Object.assign(row, { RECORD_UID: 'U1', DOC_NO: 'BHLS-ST-ISS-0001' });
   assert.throws(() => { store.table('ISSUES').insert(row); fakeSheets.flush(); }, /typed column/);
   fakeSheets.pending = null;
+});
+
+test('2.5.0 speed: after a write the read cache equals the sheet, so reads in the same request need no sheet call; the audit log reads only its last row', () => {
+  const { e, ss, store } = sheetsEnv(); const t = store.table('USERS');
+  const base = { uid: 'BHLS-USR-0001', name: 'A', role: 'ADMIN', status: 'ACTIVE', pinHash: 'h', pinSalt: 's', pinIter: 2000, mustChangePin: true, failCount: 0, lockedUntil: '', lastLogin: '', createdAt: '2026-12-19T08:30:00.000Z', createdBy: 'SYSTEM', rowVersion: 1, projectSite: 'JTRWF', login: '' };
+  t.insert(Object.assign({ id: 'U1' }, base)); t.insert(Object.assign({ id: 'U2' }, base, { uid: 'BHLS-USR-0002' }));
+  t.update('U1', { failCount: 2, mustChangePin: false, name: '=X' });
+  const cached = JSON.parse(JSON.stringify(t.all())); e.ctx.SheetsStore.gen++; const fresh = JSON.parse(JSON.stringify(t.all()));
+  assert.deepStrictEqual(cached, fresh);
+  const sh = ss._sheets.find(x => x.name === 'AUDIT_LOG'); let reads = 0; const orig = sh.api.getRange;
+  for (let i = 0; i < 5; i++) e.ctx.Audit.appendLocked({ actor: 'A', action: 'x' + i });
+  e.ctx.SheetsStore.gen++;
+  sh.api.getRange = function (r, c, nr) { if (nr > 1) reads++; return orig.apply(this, arguments); };
+  e.ctx.Audit.appendLocked({ actor: 'A', action: 'y' });
+  sh.api.getRange = orig;
+  assert.strictEqual(reads, 0, 'audit append never reads the whole log');
+  assert.ok(e.ctx.Audit.verify().ok); assert.strictEqual(e.ctx.Audit.verify().rows, 6);
 });

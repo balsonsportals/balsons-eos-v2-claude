@@ -122,3 +122,19 @@ test('TEST reset to two users: Admin + Payroll approver stay; others disabled, s
   assert.strictEqual(e.call('admin.user.resetToCore', { confirm: 'RESET USERS' }, A.login(pr.uid, '352718').token).ok, false, 'not for non-Admins');
   e.ctx.Platform.setProp('ENV', 'PROD'); assert.strictEqual(e.call('admin.user.resetToCore', { confirm: 'RESET USERS' }, a.token).error.code, 'ENV_NOT_TEST');
 });
+
+test('2.5.0: reading works while another save holds the lock; a write gets BUSY (nothing done, safe to retry); last-seen is written at most once a minute', () => {
+  let busy = false; const env = makeEnv({ busy: () => busy }); const { token } = withAdmin(env);
+  const seen = () => env.store.table('SESSIONS').all().filter(s => !s.revokedAt).map(s => s.lastSeen).sort().pop();
+  const t0 = seen(); env.advance(20000); env.call('auth.me', {}, token); assert.strictEqual(seen(), t0, 'not re-written within a minute');
+  env.advance(45000); env.call('auth.me', {}, token); assert.notStrictEqual(seen(), t0, 'written after a minute');
+  busy = true;
+  const me = env.call('auth.me', {}, token); assert.strictEqual(me.ok, true, 'a read does not wait for the lock');
+  const before = env.store.table('USERS').all().length;
+  const w = env.call('admin.user.create', { name: 'X Y', role: 'STORE_MGR', tempPin: '493817' }, token);
+  assert.strictEqual(w.ok, false); assert.strictEqual(w.error.code, 'BUSY');
+  assert.strictEqual(env.store.table('USERS').all().length, before, 'nothing was written');
+  assert.strictEqual(env.store.table('EXCEPTIONS').all().filter(x => /BUSY|Lock/i.test(x.detail)).length, 0, 'not recorded as an unexpected error');
+  busy = false; env.advance(31 * 60000);
+  assert.strictEqual(env.call('auth.me', {}, token).error.code, 'SESSION_IDLE', 'idle time-out still works');
+});

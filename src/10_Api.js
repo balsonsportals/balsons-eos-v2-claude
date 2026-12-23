@@ -66,7 +66,7 @@ var ACTIONS = {
   'store.indentBelowMin': { perm: 'portal.write', write: true, run: function (ctx) { return Portals.indentBelowMin(ctx); } },
   'py.attendance':   { perm: 'portal.read', run: function (ctx, d) { return Portals.attendance(ctx, d); } },
   'system.selftest':      { perm: 'system.selftest', run: function (ctx) {
-    assertTestEnvironment(); var res;
+    assertRunnableEnvironment(); var res;   // runs on a scratch workbook, never on live data, so it is allowed in PROD too
     try { res = GoogleTests.run(); } catch (e) { res = { passed: 0, failed: 1, results: [{ name: 'self-test could not run', ok: false, detail: String(e && e.message) }] }; }
     var out = recordSelfTest(res, null); Audit.append({ actor: ctx.user.uid, role: ctx.user.role, action: 'system.selftest', entity: 'SYSTEM', detail: { passed: out.passed, failed: out.failed } });
     return out; } }
@@ -105,7 +105,7 @@ var Api = (function () {
 var Health = {
   get: function () {
     var last = null; try { var r = Platform.store().table('SYSTEM_CONFIG').get('LAST_SELFTEST'); if (r) last = JSON.parse(r.value); } catch (e) { /* not set up yet */ }
-    return { system: CONFIG.SYSTEM, version: CONFIG.VERSION, env: Platform.prop('ENV') || 'TEST', projectSite: CONFIG.PROJECT_SITE, ready: !!Platform.prop('ADMIN_SPREADSHEET_ID'), lastSelfTest: last };
+    return { system: CONFIG.SYSTEM, version: CONFIG.VERSION, env: envName(), projectSite: CONFIG.PROJECT_SITE, ready: !!Platform.prop('ADMIN_SPREADSHEET_ID'), lastSelfTest: last };
   }
 };
 

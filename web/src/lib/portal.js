@@ -15,6 +15,8 @@ export function portalPages(meta) {
     .concat([{ id: 'dossier', label: '360 dossier' }, { id: 'expiry', label: 'Expiry alerts' }, { id: 'trace', label: 'Handover trace' }]);
 }
 // What record an Inbox item can turn into, and what it fills in. Nothing is invented: only what the sender handed over.
+// Suggested indent quantity = what brings the item back up to its minimum stock; Purchase checks and changes it before submitting.
+export function shortfall(l) { const m = Number(l.minStock), a = Number(l.available); return isFinite(m) && isFinite(a) && m > a ? String(m - a) : ''; }
 export const INBOX_TARGET = { H03: 'ST-GRN', H10: 'ST-ISS', H09: 'SF-TRN', H14: 'PU-IND', H06: 'PU-DEL', H04: 'GT-MOUT', H08: 'PYM' };
 export function prefillFromInbox(item) {
   const p = item.payload || {};
@@ -22,7 +24,7 @@ export function prefillFromInbox(item) {
     case 'H03': return { data: { gate_ref: p.gateRef || item.sourceRef, po_ref: p.poRef || '', party: p.party || '' }, lines: (p.lines || []).map(l => ({ item: '', qty_received: l.qty || '', qty_accepted: '', remarks: (l.description || '') + (l.unit ? ' (' + l.unit + ')' : '') })) };
     case 'H10': return { data: { mr_ref: p.mrRef || item.sourceRef, work_order: p.woRef || '' }, lines: (p.lines || []).map(l => ({ item: /^BHLS-ITM-/.test(l.item || '') ? l.item : '', qty: l.qty || '' })) };
     case 'H09': return { data: { person: p.personId || '' }, lines: [] };
-    case 'H14': return { data: { department: 'Store' }, lines: (p.lines || []).map(l => ({ description: (l.item ? l.item + ' ' : '') + (l.description || ''), qty: '', unit: l.unit || '' })) };
+    case 'H14': return { data: { department: 'Store' }, lines: (p.lines || []).map(l => ({ description: (l.item ? l.item + ' ' : '') + (l.description || ''), qty: shortfall(l), unit: l.unit || '' })) };
     case 'H04': return { data: { challan_ref: p.challanRef || item.sourceRef, vehicle_no: p.vehicleNo || '' }, lines: [] };
     case 'H08': return p.kind === 'JOINING' ? { data: { employee: p.personId || '', name: p.name || '', designation: p.designation || '', department: p.department || '', date_of_joining: p.date || '', category: p.category || '' }, lines: [] } : null;
     case 'H06': return { data: { po_ref: p.poRef || '', grn_ref: p.grnRef || item.sourceRef }, lines: [] };

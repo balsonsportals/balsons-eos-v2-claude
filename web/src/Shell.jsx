@@ -4,7 +4,7 @@ import { Dashboard, Exceptions, Roles, Audit } from './pages1.jsx';
 import { Users, Handovers, Emergency } from './pages2.jsx';
 import { Page } from './ui.jsx';
 import { PortalWorkspace, Approvals, Dossier } from './pages3.jsx';
-import { portalPages } from './lib/portal.js';
+import { portalPages, dmy } from './lib/portal.js';
 import { friendly } from './lib/api.js';
 
 function Banners({ api, token }) {
@@ -37,7 +37,7 @@ function SystemCards({ user, health, api, token, admin, setHealth }) {
     </div>
     {t && t.failures && t.failures.length ? <div className="panel"><h3>Self-test checks that failed</h3>
       <ul className="plain">{t.failures.map((f, i) => <li key={i}><strong>{f.name}</strong>{f.detail ? <span className="muted"> — {f.detail}</span> : null}</li>)}</ul></div> : null}
-    {admin ? <div className="form-actions"><span className="muted sm">{t && t.ts ? 'Last run ' + t.ts.replace('T', ' ').slice(0, 16) : ''}</span>
+    {admin ? <div className="form-actions"><span className="muted sm">{t && t.ts ? 'Last run ' + dmy(t.ts) + ' IST' : ''}</span>
       <button className="btn ghost dark" disabled={busy} onClick={rerun}>{busy ? 'Running self-test… (about a minute)' : 'Run self-test now'}</button></div> : null}
     {err ? <div className="msg error">{err}</div> : null}
     </div>
@@ -60,7 +60,9 @@ export default function Shell({ api, token, user, idleMinutes, onSignOut, envLab
   const menu = admin ? adminMenu.concat(PORTALS.map(([p, no, t]) => ({ id: 'portal:' + p, label: no + ' ' + t, group: true }))) : portalPages(meta);
   const inPortal = admin ? page.startsWith('portal:') : true;
   const [ppage, setPpage] = useState('dash');
-  const pick = (id) => { setNavOpen(false); if (admin && id.startsWith('portal:')) { setPortal(id.slice(7)); setPpage('dash'); } setPage(id); };
+  // Every menu press opens that page afresh, also the page already open: an open record closes and the list is read again.
+  const [navN, setNavN] = useState(0);
+  const pick = (id) => { setNavOpen(false); setNavN(n => n + 1); if (admin && id.startsWith('portal:')) { setPortal(id.slice(7)); setPpage('dash'); } setPage(id); };
   const title = admin ? (inPortal ? 'Admin / ' + (PORTALS.find(x => x[0] === portal) || [])[2] : portalTitle(user)) : (meta ? meta.title : '');
   const crumb = admin ? (inPortal ? (portalPages(meta).find(x => x.id === ppage) || {}).label || '' : pageTitle(adminMenu, page)) : ((menu.find(x => x.id === page) || {}).label || '');
   const now = new Date();
@@ -82,7 +84,7 @@ export default function Shell({ api, token, user, idleMinutes, onSignOut, envLab
           <span className="clock">{now.toLocaleDateString('en-GB').replace(/\//g, '-')}</span>
         </header>
         <Banners api={api} token={token} />
-        <main key={admin ? page + portal : 'p'}>
+        <main key={admin ? page + portal + ':' + navN : 'p'}>
           {admin && page === 'dashboard' ? <><Dashboard api={api} token={token} go={setPage} /><SystemCards user={user} health={health} api={api} token={token} admin={admin} setHealth={setHealth} /></> : null}
           {admin && page === 'exceptions' ? <Exceptions api={api} token={token} /> : null}
           {admin && page === 'users' ? <Users api={api} token={token} me={user} /> : null}
@@ -93,7 +95,7 @@ export default function Shell({ api, token, user, idleMinutes, onSignOut, envLab
           {admin && page === 'approvals' ? <Approvals api={api} token={token} user={user} /> : null}
           {admin && page === 'dossier' ? <Dossier api={api} token={token} /> : null}
           {admin && inPortal ? <PortalWorkspace api={api} token={token} user={user} portal={portal} page={ppage} setPage={setPpage} inlineNav onMeta={setMeta} /> : null}
-          {!admin && own ? <PortalWorkspace api={api} token={token} user={user} portal={own} page={page} setPage={setPage} /> : null}
+          {!admin && own ? <PortalWorkspace api={api} token={token} user={user} portal={own} page={page} setPage={setPage} reset={navN} /> : null}
           {!admin && !own ? <Page title="No portal" sub="This role has no portal login." /> : null}
         </main>
         <footer className="foot">Session ends after {idleMinutes} minutes without use.</footer>

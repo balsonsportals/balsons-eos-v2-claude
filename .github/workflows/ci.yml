@@ -2,10 +2,13 @@
 #  - Every push and pull request: secret/policy check + the full offline test suite. A failure stops everything.
 #  - Push to the `test` branch: deploy to the TEST Apps Script project, then wait for the in-Google self-test to pass.
 #  - Every night: re-check the TEST system's health and self-test result.
-#  - `main` runs the tests only. PROD deployment is NOT authorised: there is deliberately no PROD job here.
+#  - `main` runs the tests only.
+#  - Push to the `prod` branch: PROD deployment. It runs only after (1) management's separate written approval, whose reference is
+#    stored as the PROD_APPROVAL_REF secret, and (2) the owner presses Approve in GitHub (the `prod` environment must have the owner
+#    as required reviewer). Until the PROD secrets exist this job stops before touching anything.
 name: EOS V2
 on:
-  push: { branches: [test, main] }
+  push: { branches: [test, main, prod] }
   pull_request: {}
   schedule: [{ cron: '30 20 * * *' }]       # 02:00 IST
   workflow_dispatch: {}
@@ -55,6 +58,26 @@ jobs:
         run: node scripts/deploy-test.mjs
       - name: Wake TEST and wait for the in-Google self-test
         env: { WEBAPP_URL: '${{ secrets.WEBAPP_URL }}' }
+        run: node scripts/verify-test.mjs
+  deploy-prod:
+    needs: [test, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy to PROD (refused without the written-approval reference)
+        env:
+          CLASP_CREDENTIALS: ${{ secrets.PROD_CLASP_CREDENTIALS }}
+          SCRIPT_ID: ${{ secrets.PROD_SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.PROD_DEPLOYMENT_ID }}
+          PROD_APPROVAL_REF: ${{ secrets.PROD_APPROVAL_REF }}
+          TARGET_ENV: PROD
+        run: node scripts/deploy-test.mjs
+      - name: Wake PROD and wait for the in-Google self-test
+        env: { WEBAPP_URL: '${{ secrets.PROD_WEBAPP_URL }}', EXPECT_ENV: PROD }
         run: node scripts/verify-test.mjs
   nightly-health:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

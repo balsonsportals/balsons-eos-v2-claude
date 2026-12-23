@@ -1,5 +1,5 @@
-// After a deployment: wake the TEST system (idempotent bootstrap), then wait for its own in-Google self-test to pass.
-// Env: WEBAPP_URL (the deployed TEST web app), EXPECT_VERSION (optional). Exit code 0 = healthy and all in-Google tests passed.
+// After a deployment: wake the system (idempotent bootstrap), then wait for its own in-Google self-test to pass.
+// Env: WEBAPP_URL (the deployed web app), EXPECT_ENV (TEST by default, or PROD), EXPECT_VERSION (optional). Exit code 0 = healthy and all in-Google tests passed.
 const url = process.env.WEBAPP_URL;
 if (!url) { console.error('WEBAPP_URL is not set'); process.exit(2); }
 const post = async (body) => {
@@ -18,7 +18,8 @@ console.log('Bootstrap:', JSON.stringify((await post({ action: 'system.bootstrap
 const deadline = Date.now() + 8 * 60000;
 while (Date.now() < deadline) {
   const h = (await post({ action: 'system.health' })).data || {};
-  if (h.env !== 'TEST') { console.error('Environment is not TEST:', h.env); process.exit(1); }
+  const want = process.env.EXPECT_ENV || 'TEST';
+  if (h.env !== want) { console.error('Environment is ' + h.env + ', expected ' + want); process.exit(1); }
   const t = h.lastSelfTest;
   if (t && t.version === version) {
     console.log(`Self-test for ${t.version}: passed ${t.passed}, failed ${t.failed} at ${t.ts}`);

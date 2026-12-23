@@ -32,12 +32,22 @@ test('bootstrap: throttled to once a minute; later runs change nothing and send 
   assert.strictEqual(e.mail.length, 1); assert.strictEqual(e.store.table('USERS').all().length, 1);
 });
 
-test('bootstrap refuses to run outside TEST', () => {
-  const e = makeEnv(); googleFakes(e); e.props.ENV = 'PROD'; assert.strictEqual(e.call('system.bootstrap', {}).error.code, 'ENV_NOT_TEST');
+test('PROD gate: nothing starts in PROD without the written-approval reference; with it, set-up runs and never switches the project back to TEST', () => {
+  const e = makeEnv(); googleFakes(e); e.props.ENV = 'PROD';
+  assert.strictEqual(e.call('system.bootstrap', {}).error.code, 'PROD_NOT_APPROVED');
+  for (const job of ['eventWorkerJob', 'reconciliationJob', 'backupJob', 'selfTestJob']) assert.throws(() => e.run(job + '()'), /PROD_NOT_APPROVED|written management approval/, job);
+  e.props.ENV = 'PRD'; e.advance(61000); assert.strictEqual(e.call('system.bootstrap', {}).error.code, 'ENV_UNKNOWN');
+  e.props.ENV = 'PROD'; e.props.PROD_APPROVAL_REF = 'MD-APPROVAL-2027-01'; e.advance(61000);
+  const r = e.call('system.bootstrap', {}); assert.strictEqual(r.ok, true, JSON.stringify(r.error));
+  assert.strictEqual(e.props.ENV, 'PROD'); assert.strictEqual(e.call('system.health', {}).data.env, 'PROD');
+  assert.ok(/PROD/.test(e.mail[0].s) && !/TEST/.test(e.mail[0].s), 'first-Admin mail names PROD');
+});
+test('a new project with no ENV set starts as TEST', () => {
+  const e = makeEnv(); googleFakes(e); delete e.props.ENV; e.call('system.bootstrap', {}); assert.strictEqual(e.props.ENV, 'TEST');
 });
 
 test('health is public, read-only and carries no secret; shows the last self-test', () => {
-  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.4.11', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
+  const e = makeEnv(); e.store.table('SYSTEM_CONFIG').insert({ key: 'LAST_SELFTEST', value: JSON.stringify({ version: '2.5.0', passed: 9, failed: 0, ts: 'x' }), updatedAt: 'x' });
   const h = e.call('system.health', {}); assert.strictEqual(h.data.env, 'TEST'); assert.strictEqual(h.data.projectSite, 'JTRWF'); assert.strictEqual(h.data.lastSelfTest.passed, 9);
   assert.ok(!JSON.stringify(h).match(/pepper|ADMIN_SPREADSHEET_ID|[0-9a-f]{32}/i));
 });

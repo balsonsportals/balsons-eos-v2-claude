@@ -5,7 +5,7 @@
  */
 var CONFIG = {
   SYSTEM: 'BALSONS EOS V2',
-  VERSION: '2.4.11',                 // v2.<phase>.<build>
+  VERSION: '2.5.0',                 // v2.<phase>.<build>
   COMPANY: 'BHLS',                  // P19: brand prefix
   PROJECT_SITE: 'JTRWF',            // P27: separate field, never inside an ID
   PIN_LENGTH: 6,                    // P15: user ID + 6-digit PIN
@@ -14,6 +14,7 @@ var CONFIG = {
   LOCK_MINUTES: 15,                 // lock for 15 minutes
   SESSION_HOURS: 12,                // absolute session length
   IDLE_MINUTES: 30,                 // P23: inactivity time-out
+  TOUCH_SECONDS: 60,                // a session's "last seen" is written at most once a minute (keeps reads off the write lock)
   BACKUP_KEEP_DAYS: 30,             // P23: backup retention
   EVENT_MAX_RETRIES: 24,            // document 06: a failed delivery is retried hourly; still failing after 24 retries = STOPPED
   EVENT_RETRY_MS: 3600000,
